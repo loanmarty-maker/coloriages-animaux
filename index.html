@@ -1,0 +1,996 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Coloriages d'animaux</title>
+<meta name="claude:search" content="Une appli de coloriage d'animaux pour téléphone, en français. On choisit un animal, puis on remplit les zones numérotées comme un coloriage magique, ou on colorie librement au pot de peinture et au feutre. Palette en forme de crayons de couleur, fond jaune vif. Color by number, coloring book, paint app.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#ffc93c">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Coloriages">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&display=swap">
+<style>
+:root{color-scheme:light;--jaune:#ffc93c;--encre:#1d2b4f;--corail:#ff5a3c;--papier:#fff}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--jaune);color:var(--encre);font:500 17px/1.4 "Baloo 2",ui-rounded,"Arial Rounded MT Bold",system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+h1,h2,p{margin:0}
+button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer}
+svg{display:block}
+[hidden]{display:none!important}
+:focus-visible{outline:3px solid var(--encre);outline-offset:2px}
+.bouton{min-height:48px;padding:6px 22px;border-radius:24px;background:var(--corail);color:#1b0b06;font-weight:700}
+.bouton.discret{background:#fff;box-shadow:inset 0 0 0 2px var(--encre);color:var(--encre)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+#accueil{max-width:1100px;margin:auto;padding:0 16px 40px}
+.affiche{display:grid;grid-template-columns:1.2fr 1fr;align-items:end;gap:8px;overflow:hidden}
+.affiche div{padding:28px 0 24px}
+.affiche h1{font-size:clamp(32px,9vw,60px);line-height:1;font-weight:800;margin-bottom:16px}
+.affiche svg{width:118%;max-width:480px;margin-bottom:-8%}
+#galerie{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px}
+.feuille{background:var(--papier);border-radius:14px;padding:8px 8px 6px;text-align:left;box-shadow:0 5px 0 #d99a10;transition:transform .15s}
+.feuille:active{transform:translateY(4px)}
+.feuille svg{width:100%;border-radius:8px}
+.feuille span{display:flex;justify-content:space-between;align-items:baseline;padding:4px 6px 0;font-weight:700}
+.feuille small{font-size:14px;font-weight:500}
+</style>
+<main id="accueil">
+  <header class="affiche">
+    <div>
+      <h1>Coloriages d'animaux</h1>
+      <button class="bouton" id="hasard">Au hasard</button>
+    </div>
+    <svg id="mascotte" viewBox="45 40 310 310" aria-hidden="true"></svg>
+  </header>
+  <section id="galerie" aria-label="Choisis un animal"></section>
+</main>
+
+<style>
+#atelier{height:100%;max-width:760px;margin:auto;display:flex;flex-direction:column}
+.barre{display:flex;align-items:center;gap:4px;padding:6px 8px}
+.barre h2{flex:1;font-size:22px;line-height:1.1;font-weight:800}
+.icone{width:44px;height:44px;border-radius:50%;display:grid;place-items:center}
+.icone:active{background:#fff8}
+.icone:disabled{opacity:.35}
+.icone svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.choix{display:flex;background:#fff;border-radius:24px;padding:3px}
+.choix button{flex:1;min-height:44px;padding:0 12px;border-radius:22px;font-weight:700}
+.choix [aria-pressed=true]{background:var(--encre);color:#fff}
+.reglages{display:grid;gap:8px;padding:0 12px 8px}
+#papier{flex:1;min-height:0;margin:0 12px;background:var(--papier);border-radius:14px;position:relative;overflow:hidden;box-shadow:0 5px 0 #d99a10}
+#toile{width:100%;height:100%;touch-action:none;user-select:none;-webkit-user-select:none}
+#recentrer{position:absolute;right:10px;top:10px}
+#message{position:absolute;left:50%;bottom:12px;translate:-50% 0;background:var(--encre);color:#fff;border-radius:20px;padding:6px 16px;font-size:16px;white-space:nowrap;opacity:0;transition:opacity .2s;pointer-events:none}
+#message.visible{opacity:1}
+.tremble{animation:tremble .35s;transform-box:fill-box}
+@keyframes tremble{25%{transform:translateX(-6px)}50%{transform:translateX(6px)}75%{transform:translateX(-4px)}}
+.bas{display:flex;align-items:end;padding:10px 0 0 12px;gap:10px}
+.pastille{position:relative;flex:none;width:56px;height:56px;margin-bottom:14px;border-radius:50%;border:4px solid #fff;background:var(--c);box-shadow:0 0 0 2px var(--encre);display:grid;place-items:center}
+.pastille svg{width:24px;height:24px;padding:4px;box-sizing:content-box;border-radius:50%;background:#fff;fill:none;stroke:var(--encre);stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.pastille input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.pastille:focus-within{outline:3px solid var(--encre);outline-offset:4px}
+#crayons{flex:1;display:flex;gap:5px;overflow:auto hidden;height:112px;padding:6px 12px 0 2px;scrollbar-width:none}
+#crayons::-webkit-scrollbar{display:none}
+.crayon{flex:1 0 44px;max-width:64px;height:130px;transform:translateY(22px);transition:transform .18s;display:flex;flex-direction:column}
+.crayon[aria-pressed=true]{transform:none}
+.crayon i{height:36px;background:linear-gradient(var(--c) 38%,#f3d3a2 38%);clip-path:polygon(50% 0,100% 100%,0 100%)}
+.crayon b{flex:1;background:linear-gradient(90deg,#0002 22%,#0000 22% 74%,#fff5 74%),var(--c);display:grid;justify-items:center;align-content:start;padding-top:7px}
+.crayon em{font-style:normal;font-weight:800;font-size:16px;line-height:28px;width:28px;border-radius:50%;background:#fff;text-align:center}
+</style>
+<main id="atelier" hidden>
+  <header class="barre">
+    <button class="icone" id="retour" aria-label="Retour aux animaux"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <h2 id="titre"></h2>
+    <button class="icone" id="annuler" aria-label="Annuler"><svg viewBox="0 0 24 24"><path d="M8 5L4 9l4 4M4 9h10a5 5 0 010 10h-4"/></svg></button>
+    <button class="icone" id="effacer" aria-label="Tout effacer"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></button>
+    <button class="icone" id="enregistrer" aria-label="Enregistrer l'image"><svg viewBox="0 0 24 24"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg></button>
+  </header>
+  <div class="reglages">
+    <div class="choix" id="modes" role="group" aria-label="Mode">
+      <button data-mode="magique">Magique</button>
+      <button data-mode="libre">Libre</button>
+    </div>
+    <div class="choix" id="outils" role="group" aria-label="Outil">
+      <button data-outil="pot">Remplir</button>
+      <button data-outil="feutre">Feutre</button>
+      <button data-outil="gomme">Gomme</button>
+    </div>
+  </div>
+  <div id="papier">
+    <svg id="toile" role="img" aria-label="Dessin à colorier"></svg>
+    <button class="bouton" id="recentrer" hidden>Voir tout</button>
+    <p id="message" role="status"></p>
+  </div>
+  <footer class="bas">
+    <label class="pastille" id="pastille">
+      <svg viewBox="0 0 24 24"><path d="M4 20l1-4L16 5l3 3L8 19z"/></svg>
+      <input type="color" id="nuancier" aria-label="Changer cette couleur">
+    </label>
+    <div id="crayons" role="group" aria-label="Couleurs"></div>
+  </footer>
+</main>
+
+<style>
+dialog{border:0;border-radius:20px;padding:20px;width:min(92vw,420px);color:var(--encre);text-align:center}
+dialog::backdrop{background:#1d2b4fb0}
+dialog h2{font-size:28px;line-height:1.1;font-weight:800;margin-bottom:8px}
+dialog img{width:100%;border-radius:10px;margin:8px 0;-webkit-touch-callout:default}
+.actions{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:14px}
+.confetti{position:fixed;top:-20px;width:11px;height:16px;z-index:9;pointer-events:none;animation:chute 2.6s ease-in forwards}
+@keyframes chute{to{transform:translateY(110vh) rotate(720deg)}}
+</style>
+<dialog id="confirmation">
+  <h2>Tout effacer ?</h2>
+  <p>Les couleurs de ce dessin seront enlevées.</p>
+  <div class="actions">
+    <button class="bouton discret" data-fermer>Garder</button>
+    <button class="bouton" id="confirmer">Effacer</button>
+  </div>
+</dialog>
+<dialog id="resultat">
+  <h2 id="resultat-titre"></h2>
+  <img id="image" alt="Ton coloriage">
+  <p>Appuie longtemps sur l'image pour l'enregistrer.</p>
+  <div class="actions">
+    <button class="bouton discret" data-fermer>Fermer</button>
+    <button class="bouton" id="telecharger">Télécharger</button>
+  </div>
+</dialog>
+
+<script>
+{
+const TAILLE = 400;
+const ENCRE = '#1d2b4f';
+const CLE_STOCKAGE = 'coloriages-animaux';
+const COULEURS_LIBRES = ['#e63946', '#ff7a2f', '#ffc21a', '#fff07a', '#8fd14f', '#2f9e57', '#5cc8f2', '#2f6fdb', '#7b4fd0', '#f178b6', '#ffd0dc', '#f6d7ae', '#a9683a', '#5f3b26', '#a9b4c2', '#3b4252'];
+
+/* ---------- Formes ---------- */
+
+/**
+ * Construit le tracé d'une ellipse.
+ * @param {number} cx centre horizontal
+ * @param {number} cy centre vertical
+ * @param {number} rx rayon horizontal
+ * @param {number} [ry=rx] rayon vertical
+ * @param {number} [angle=0] rotation en degrés
+ * @returns {string} tracé SVG
+ */
+const ovale = (cx, cy, rx, ry = rx, angle = 0) => {
+  const dx = rx * Math.cos(angle * Math.PI / 180);
+  const dy = rx * Math.sin(angle * Math.PI / 180);
+  const arc = (x, y) => `A${rx} ${ry} ${angle} 1 1 ${x.toFixed(1)} ${y.toFixed(1)}`;
+  return `M${(cx - dx).toFixed(1)} ${(cy - dy).toFixed(1)}${arc(cx + dx, cy + dy)}${arc(cx - dx, cy - dy)}Z`;
+};
+
+/**
+ * Crée une zone à colorier.
+ * @param {number} numero numéro de couleur, à partir de 1
+ * @param {string} trace tracé SVG
+ * @param {string} [masque] tracé qui limite la zone
+ */
+const zone = (numero, trace, masque) => ({numero, trace, masque});
+
+/** Deux ellipses symétriques par rapport au milieu du dessin. */
+const paire = (numero, cx, cy, rx, ry = rx, angle = 0) => [
+  zone(numero, ovale(cx, cy, rx, ry, angle)),
+  zone(numero, ovale(TAILLE - cx, cy, rx, ry, -angle))
+];
+
+/** Retourne horizontalement un tracé composé de commandes M, L, C, Q et Z. */
+const retourner = trace => {
+  let estAbscisse = false;
+  return trace.replace(/\d+/g, nombre => {
+    estAbscisse = !estAbscisse;
+    return estAbscisse ? TAILLE - nombre : nombre;
+  });
+};
+
+/** Un tracé et son symétrique. */
+const miroir = (numero, trace, masque) => [
+  zone(numero, trace, masque),
+  zone(numero, retourner(trace), masque)
+];
+
+/** Une fleur à cinq pétales. */
+const fleur = (petales, coeur, cx, cy, rayon) => [
+  ...[0, 72, 144, 216, 288].map(angle => {
+    const radians = (angle - 90) * Math.PI / 180;
+    return zone(petales, ovale(cx + rayon * Math.cos(radians), cy + rayon * Math.sin(radians), rayon * .72));
+  }),
+  zone(coeur, ovale(cx, cy, rayon * .6))
+];
+
+/** Tracé d'une étoile à cinq branches. */
+const etoile = (cx, cy, rayon) => 'M' + Array.from({length: 10}, (_, i) => {
+  const distance = i % 2 ? rayon * .5 : rayon;
+  const angle = (i * 36 - 90) * Math.PI / 180;
+  return `${(cx + distance * Math.cos(angle)).toFixed(1)} ${(cy + distance * Math.sin(angle)).toFixed(1)}`;
+}).join('L') + 'Z';
+
+const FOND = 'M0 0L400 0L400 400L0 400Z';
+
+/* ---------- Animaux ---------- */
+
+const CORPS_POISSON = ovale(185, 195, 120, 82);
+const CARAPACE = 'M90 290C90 140 310 140 315 290Q200 315 90 290Z';
+const TETE_CHAT = ovale(200, 150, 100, 82);
+const VENTRE_HIBOU = ovale(200, 270, 66, 66);
+const QUEUE_RENARD = 'M270 400C300 350 330 330 340 250C405 310 400 380 350 400Z';
+const CHAPEAU = 'M160 88L200 14L240 88Q200 104 160 88Z';
+const CORPS_PAPILLON = ovale(200, 218, 15, 76);
+
+/**
+ * Chaque animal possède une palette, des zones dessinées de l'arrière vers l'avant,
+ * des yeux [x, y, rayon, rayon du blanc] et des traits non coloriables.
+ */
+const ANIMAUX = [
+  {
+    id: 'lion', nom: 'Lion',
+    palette: ['#a5e0f5', '#7cc552', '#ffd93b', '#f9b64a', '#ee7a26', '#b0481c', '#f79a9a', '#ffe9c4'],
+    zones: [
+      zone(1, FOND),
+      zone(3, ovale(48, 48, 32)),
+      zone(2, 'M0 320Q200 275 400 320L400 400L0 400Z'),
+      zone(4, ovale(200, 350, 82, 78)),
+      ...Array.from({length: 16}, (_, i) => {
+        const angle = i * 22.5;
+        const radians = angle * Math.PI / 180;
+        return zone(i % 2 ? 5 : 6, ovale(200 + 112 * Math.cos(radians), 195 + 112 * Math.sin(radians), 42, 27, angle));
+      }),
+      ...paire(4, 128, 118, 27), ...paire(7, 128, 118, 14),
+      zone(4, ovale(200, 195, 94, 88)),
+      ...paire(7, 136, 224, 18, 13),
+      zone(8, ovale(200, 232, 45, 33)),
+      zone(6, 'M178 207Q200 196 222 207Q216 226 200 229Q184 226 178 207Z'),
+      ...paire(8, 158, 384, 32, 19)
+    ],
+    yeux: [[160, 180, 10], [240, 180, 10]],
+    traits: 'M200 229V240M200 240Q187 256 173 244M200 240Q213 256 227 244M150 376V386M166 376V386M234 376V386M250 376V386'
+  },
+  {
+    id: 'elephant', nom: 'Éléphant',
+    palette: ['#ffe9a8', '#8ccf5a', '#9cc0e6', '#6d97cc', '#f9a8bd', '#fff6de', '#ffc21a', '#ec4a4a'],
+    zones: [
+      zone(1, FOND),
+      zone(2, 'M0 330Q200 295 400 330L400 400L0 400Z'),
+      zone(8, ovale(352, 42, 26, 32)), zone(7, ovale(46, 48, 26, 32)),
+      zone(4, ovale(200, 325, 102, 82)),
+      ...paire(3, 146, 380, 36, 24),
+      ...paire(4, 84, 172, 72, 88, -8), ...paire(5, 88, 176, 47, 62, -8),
+      zone(7, CHAPEAU), zone(8, 'M0 44L400 44L400 66L0 66Z', CHAPEAU), zone(8, ovale(200, 14, 12)),
+      zone(3, ovale(200, 165, 88, 86)),
+      ...miroir(6, 'M154 222Q152 264 116 272Q138 244 136 214Z'),
+      zone(3, 'M164 200C166 250 160 300 184 330C202 350 238 346 242 320L216 310C214 320 206 316 204 304C198 276 234 244 236 200Q200 182 164 200Z'),
+      ...paire(5, 140, 196, 15, 11)
+    ],
+    yeux: [[162, 155, 10], [238, 155, 10]],
+    traits: 'M168 234Q190 244 216 236M170 262Q188 270 208 264M175 290Q188 296 200 292M352 74Q344 88 354 102M46 80Q54 92 44 104M128 384V394M146 386V396M254 386V396M272 384V394'
+  },
+  {
+    id: 'poisson', nom: 'Poisson',
+    palette: ['#5cc8ee', '#f7dc9c', '#4cb56a', '#ff8a2b', '#ee4f58', '#fff3d6', '#ffd034', '#c9f3ff'],
+    zones: [
+      zone(1, FOND),
+      zone(3, 'M42 370C12 320 70 295 34 235C94 285 60 320 84 370Z'),
+      zone(3, 'M340 370C372 320 326 290 356 285C306 290 345 320 306 370Z'),
+      zone(2, 'M0 350Q100 325 200 350Q300 372 400 345L400 400L0 400Z'),
+      zone(7, etoile(200, 372, 24)),
+      zone(5, 'M285 190Q335 122 380 112Q352 195 380 278Q335 268 285 200Z'),
+      zone(5, 'M120 130Q190 35 262 125L230 150L140 150Z'),
+      zone(5, 'M155 262Q195 338 240 258Z'),
+      zone(4, CORPS_POISSON),
+      zone(6, 'M150 90Q185 195 150 300L188 300Q223 195 188 90Z', CORPS_POISSON),
+      zone(6, 'M222 90Q257 195 222 300L254 300Q289 195 254 90Z', CORPS_POISSON),
+      zone(7, 'M0 0L118 0Q160 195 118 400L0 400Z', CORPS_POISSON),
+      zone(5, 'M182 200Q236 176 244 212Q236 246 182 226Z'),
+      zone(8, ovale(44, 118, 15)), zone(8, ovale(78, 62, 22)), zone(8, ovale(30, 48, 12)), zone(8, ovale(345, 52, 18))
+    ],
+    yeux: [[108, 176, 11, 21]],
+    traits: 'M70 218Q86 236 106 224M330 160Q340 195 330 230M352 150Q360 195 352 242'
+  },
+  {
+    id: 'papillon', nom: 'Papillon',
+    palette: ['#bfeaf8', '#86cc58', '#7b5fe0', '#ff9fce', '#2fa7e0', '#ffe066', '#ff7043', '#6b4632'],
+    zones: [
+      zone(1, FOND),
+      zone(2, 'M0 345Q200 305 400 345L400 400L0 400Z'),
+      ...miroir(3, 'M196 185C172 90 90 25 38 66C0 112 50 220 196 212Z'),
+      ...miroir(4, 'M168 176C146 112 96 72 64 94C42 126 82 188 168 190Z'),
+      ...paire(6, 92, 122, 17), ...paire(7, 130, 156, 12),
+      ...miroir(5, 'M196 208C108 206 50 250 72 310C94 362 182 330 198 238Z'),
+      ...paire(6, 122, 272, 34, 36), ...paire(7, 122, 272, 16),
+      zone(8, CORPS_PAPILLON),
+      ...[195, 225, 255].map(y => zone(6, `M150 ${y}L250 ${y}L250 ${y + 14}L150 ${y + 14}Z`, CORPS_PAPILLON)),
+      zone(7, ovale(200, 134, 25)),
+      ...paire(6, 150, 58, 10),
+      ...fleur(7, 6, 42, 358, 17), ...fleur(4, 6, 358, 358, 17), ...fleur(3, 6, 200, 364, 15)
+    ],
+    yeux: [[191, 131, 4], [209, 131, 4]],
+    traits: 'M190 111Q182 74 158 64M210 111Q218 74 242 64M192 143Q200 151 208 143'
+  },
+  {
+    id: 'tortue', nom: 'Tortue',
+    palette: ['#b9e8f7', '#ffd23f', '#a5d84f', '#58b368', '#c98a4b', '#ffb45c', '#e8743b', '#7a4a2b', '#f58fb0'],
+    zones: [
+      zone(1, FOND),
+      zone(2, ovale(338, 58, 34)),
+      zone(3, 'M0 300Q200 262 400 300L400 400L0 400Z'),
+      zone(4, 'M296 285L360 312L286 312Z'),
+      zone(4, ovale(136, 318, 29, 36)), zone(4, ovale(262, 318, 29, 36)),
+      zone(4, 'M126 302L88 306Q38 306 32 252Q30 200 76 200Q118 202 116 250L136 265Z'),
+      zone(5, CARAPACE),
+      zone(7, 'M170 205L235 205L262 100L143 100Z', CARAPACE),
+      zone(7, 'M143 245L170 282L150 340L40 340L40 245Z', CARAPACE),
+      zone(7, 'M262 245L235 282L255 340L365 340L365 245Z', CARAPACE),
+      zone(6, 'M170 205L235 205L262 245L235 282L170 282L143 245Z', CARAPACE),
+      zone(8, 'M84 283Q200 313 322 283Q328 304 312 309Q200 337 94 309Q78 304 84 283Z'),
+      zone(9, ovale(90, 262, 11, 9)),
+      ...fleur(9, 2, 52, 356, 17), ...fleur(7, 2, 346, 350, 17), ...fleur(9, 2, 200, 368, 14)
+    ],
+    yeux: [[64, 236, 8]],
+    traits: 'M42 262Q54 280 74 274M125 344V352M138 346V354M252 346V354M266 344V352'
+  },
+  {
+    id: 'chat', nom: 'Chat',
+    palette: ['#ffd9e6', '#c98d5b', '#5fb7a6', '#f7a13d', '#fff0d2', '#f27d93', '#c9601c', '#4d7fe0', '#ffd93b'],
+    zones: [
+      zone(1, FOND),
+      zone(2, 'M0 320L400 320L400 400L0 400Z'),
+      zone(3, ovale(200, 366, 176, 30)),
+      zone(4, 'M250 325C340 340 362 262 326 222C318 202 346 190 358 210C398 272 370 380 250 368Z'),
+      zone(4, 'M136 370C118 290 150 215 200 215C250 215 282 290 264 370Q200 392 136 370Z'),
+      zone(5, ovale(200, 318, 36, 46)),
+      ...paire(5, 168, 372, 28, 16),
+      zone(8, 'M146 222Q200 258 254 222L260 244Q200 280 140 244Z'),
+      zone(9, ovale(200, 264, 13)),
+      ...miroir(4, 'M110 135L108 38L184 80Z'), ...miroir(6, 'M124 108L122 64L158 84Z'),
+      zone(4, TETE_CHAT),
+      zone(7, 'M188 50L212 50L205 114L195 114Z', TETE_CHAT),
+      ...miroir(7, 'M152 50L174 50L180 102Z', TETE_CHAT),
+      ...miroir(7, 'M90 138L136 150L90 160Z', TETE_CHAT),
+      ...miroir(7, 'M90 170L134 172L100 192Z', TETE_CHAT),
+      zone(5, ovale(200, 186, 38, 26)),
+      zone(6, 'M186 170Q200 162 214 170Q210 182 200 185Q190 182 186 170Z'),
+      zone(8, ovale(58, 340, 36))
+    ],
+    yeux: [[160, 142, 12], [240, 142, 12]],
+    traits: 'M200 185V192M200 192Q190 204 180 195M200 192Q210 204 220 195M32 322Q60 330 84 352M26 340Q52 344 70 368M44 310Q74 318 92 334M160 366V376M174 366V376M226 366V376M240 366V376'
+  },
+  {
+    id: 'hibou', nom: 'Hibou',
+    palette: ['#6f8fe0', '#ffe27a', '#a8693a', '#6cc06a', '#8a5a3c', '#c78a55', '#ffe8c7', '#f3b27a', '#ff8f2e'],
+    zones: [
+      zone(1, FOND),
+      zone(2, ovale(344, 58, 38)),
+      zone(2, etoile(48, 56, 24)), zone(2, etoile(40, 200, 16)), zone(2, etoile(362, 190, 18)),
+      zone(5, 'M160 325L240 325L228 394L172 394Z'),
+      zone(3, 'M0 335Q200 318 400 338L400 368Q200 348 0 365Z'),
+      zone(4, ovale(42, 322, 32, 15, -25)), zone(4, ovale(360, 322, 32, 15, 25)), zone(4, ovale(78, 374, 28, 13, 25)),
+      zone(6, 'M100 125L90 50Q135 82 200 80Q265 82 310 50L300 125C332 205 312 342 200 345C88 342 68 205 100 125Z'),
+      zone(7, VENTRE_HIBOU),
+      ...[[164, 238], [200, 238], [236, 238], [146, 270], [182, 270], [218, 270], [254, 270], [164, 302], [200, 302], [236, 302]]
+        .map(([x, y]) => zone(8, ovale(x, y, 14), VENTRE_HIBOU)),
+      ...miroir(5, 'M88 172C58 230 74 306 134 330C142 268 126 208 88 172Z'),
+      ...paire(8, 154, 146, 47), ...paire(2, 154, 146, 34),
+      zone(9, 'M184 160L216 160L200 200Z'),
+      ...paire(9, 170, 340, 20, 11)
+    ],
+    yeux: [[158, 148, 13, 20], [242, 148, 13, 20]],
+    traits: 'M164 334V346M176 334V346M224 334V346M236 334V346'
+  },
+  {
+    id: 'renard', nom: 'Renard',
+    palette: ['#fde2b3', '#3f9b74', '#f5822e', '#fff3e2', '#4a2f2a', '#d95d1b', '#a4cf5c', '#ffcf3f'],
+    zones: [
+      zone(1, FOND),
+      zone(8, ovale(200, 34, 26)),
+      zone(2, 'M6 340L48 190L92 340Z'), zone(2, 'M314 330L356 150L398 330Z'),
+      zone(7, 'M0 325Q200 295 400 325L400 400L0 400Z'),
+      zone(3, QUEUE_RENARD), zone(4, 'M300 230L400 230L400 330L372 312L356 334L338 314L318 330Z', QUEUE_RENARD),
+      zone(3, 'M118 400C118 320 160 280 200 280C240 280 282 320 282 400Z'),
+      zone(4, 'M160 290L240 290L222 340L212 332L200 372L188 332L178 340Z'),
+      ...paire(5, 158, 392, 30, 18),
+      ...miroir(3, 'M84 155L74 34L172 94Z'), ...miroir(5, 'M100 122L94 68L144 100Z'),
+      zone(3, 'M80 140Q200 50 320 140L304 215L200 312L96 215Z'),
+      ...miroir(4, 'M83 160L96 215L200 312L186 250L142 212Z'),
+      zone(6, 'M166 87Q200 78 234 87L200 180Z'),
+      zone(6, 'M186 250L200 180L214 250L200 312Z'),
+      zone(5, ovale(200, 294, 19, 14))
+    ],
+    yeux: [[148, 184, 11], [252, 184, 11]],
+    traits: 'M116 226L92 234M124 238L102 252M284 226L308 234M276 238L298 252'
+  }
+];
+
+/* ---------- Sauvegarde ---------- */
+
+/** Lit les coloriages enregistrés dans le navigateur. */
+const lireSauvegarde = () => {
+  try {
+    return JSON.parse(localStorage.getItem(CLE_STOCKAGE)) ?? {};
+  } catch {
+    return {};
+  }
+};
+
+const oeuvres = lireSauvegarde();
+
+/** Enregistre tous les coloriages dans le navigateur. */
+const sauvegarder = () => {
+  try {
+    localStorage.setItem(CLE_STOCKAGE, JSON.stringify(oeuvres));
+  } catch {
+    afficherMessage('Sauvegarde impossible ici');
+  }
+};
+
+/** Renvoie le coloriage d'un animal, vierge s'il n'a pas encore été commencé. */
+const oeuvreDe = animal => oeuvres[animal.id] ??= {
+  mode: 'magique',
+  palette: [...animal.palette],
+  magique: {},
+  libre: {},
+  feutre: []
+};
+
+/* ---------- Numéros ---------- */
+
+const GRILLE = 200;
+const MARGE_MINIMALE = 3;
+
+/** Dessine une grille où chaque pixel vaut l'indice de la zone visible plus un, ou zéro sous les yeux et les traits. */
+const cartographier = animal => {
+  const toileCachee = document.createElement('canvas');
+  toileCachee.width = toileCachee.height = GRILLE;
+  const contexte = toileCachee.getContext('2d', {willReadFrequently: true});
+  contexte.scale(GRILLE / TAILLE, GRILLE / TAILLE);
+  animal.zones.forEach((z, i) => {
+    contexte.save();
+    if (z.masque) contexte.clip(new Path2D(z.masque));
+    contexte.fillStyle = `rgb(${i + 1},0,0)`;
+    contexte.fill(new Path2D(z.trace));
+    contexte.restore();
+  });
+  contexte.strokeStyle = contexte.fillStyle = '#000';
+  contexte.lineWidth = 4;
+  contexte.stroke(new Path2D(animal.traits));
+  animal.yeux.forEach(([x, y, rayon, blanc]) => contexte.fill(new Path2D(ovale(x, y, blanc ?? rayon))));
+  const pixels = contexte.getImageData(0, 0, GRILLE, GRILLE).data;
+  return Uint8Array.from({length: GRILLE * GRILLE}, (_, i) => pixels[i * 4]);
+};
+
+/**
+ * Place chaque numéro au point le plus éloigné des bords de sa zone visible.
+ * @returns {{x: number, y: number, marge: number}[]} une position par zone
+ */
+const placerNumeros = animal => {
+  const carte = cartographier(animal);
+  const distances = new Float32Array(GRILLE * GRILLE);
+  const meilleurs = animal.zones.map(() => ({x: 0, y: 0, marge: 0}));
+  const estBord = (x, y) => x === 0 || y === 0 || x === GRILLE - 1 || y === GRILLE - 1;
+  const rapprocher = (i, voisins) => {
+    for (const [decalage, cout] of voisins) {
+      const j = i + decalage;
+      distances[i] = Math.min(distances[i], carte[j] === carte[i] ? distances[j] + cout : 1);
+    }
+  };
+  const avant = [[-1, 1], [-GRILLE, 1], [-GRILLE - 1, 1.4], [-GRILLE + 1, 1.4]];
+  const arriere = avant.map(([decalage, cout]) => [-decalage, cout]);
+
+  for (let y = 0; y < GRILLE; y++) {
+    for (let x = 0; x < GRILLE; x++) {
+      const i = y * GRILLE + x;
+      distances[i] = estBord(x, y) ? 1 : Infinity;
+      if (!estBord(x, y)) rapprocher(i, avant);
+    }
+  }
+  for (let y = GRILLE - 1; y >= 0; y--) {
+    for (let x = GRILLE - 1; x >= 0; x--) {
+      const i = y * GRILLE + x;
+      if (!estBord(x, y)) rapprocher(i, arriere);
+      const meilleur = meilleurs[carte[i] - 1];
+      if (meilleur && distances[i] > meilleur.marge) Object.assign(meilleur, {x, y, marge: distances[i]});
+    }
+  }
+  const echelle = TAILLE / GRILLE;
+  return meilleurs.map(({x, y, marge}) => ({x: (x + .5) * echelle, y: (y + .5) * echelle, marge: marge * echelle}));
+};
+
+const positions = new Map();
+
+/** Positions des numéros d'un animal, calculées une seule fois. */
+const positionsDe = animal => {
+  if (!positions.has(animal.id)) positions.set(animal.id, placerNumeros(animal));
+  return positions.get(animal.id);
+};
+
+/* ---------- Rendu ---------- */
+
+/** Couleur actuelle d'une zone, ou undefined si elle est vide. */
+const couleurDe = (animal, indice) => {
+  const oeuvre = oeuvreDe(animal);
+  if (oeuvre.mode === 'libre') return oeuvre.libre[indice];
+  return oeuvre.magique[indice] && oeuvre.palette[animal.zones[indice].numero - 1];
+};
+
+/** Dessine les yeux d'un animal. */
+const dessinerYeux = yeux => yeux.map(([x, y, rayon, blanc]) => `
+  ${blanc ? `<circle cx="${x}" cy="${y}" r="${blanc}" fill="#fff" stroke="${ENCRE}" stroke-width="3"/>` : ''}
+  <circle cx="${x}" cy="${y}" r="${rayon}" fill="${ENCRE}"/>
+  <circle cx="${x - rayon * .3}" cy="${y - rayon * .35}" r="${rayon * .35}" fill="#fff"/>`).join('');
+
+/**
+ * Construit le contenu SVG d'un dessin.
+ * @param {object} animal animal à dessiner
+ * @param {object} options
+ * @param {string} options.prefixe préfixe des identifiants de masque
+ * @param {(indice: number) => string} options.remplissage couleur de chaque zone
+ * @param {object[]} [options.feutre] traits de feutre, absents en mode magique
+ * @param {number} [options.depuis] première zone affichée
+ * @returns {string} contenu SVG
+ */
+const dessiner = (animal, {prefixe, remplissage, feutre, depuis = 0}) => {
+  const masques = animal.zones.map((z, i) => z.masque
+    ? `<clipPath id="${prefixe}-${i}"><path d="${z.masque}"/></clipPath>` : '').join('');
+  const dessinerZones = couleur => animal.zones.map((z, i) => i < depuis ? '' : `
+    <path data-zone="${i}" d="${z.trace}" fill="${couleur(i)}" pointer-events="all"${z.masque ? ` clip-path="url(#${prefixe}-${i})"` : ''}/>
+    ${z.masque && z.masque !== animal.zones[i + 1]?.masque ? `<path d="${z.masque}" fill="none" pointer-events="none"/>` : ''}`).join('');
+  const contour = `stroke="${ENCRE}" stroke-width="3" stroke-linejoin="round"`;
+  const coucheFeutre = feutre && `
+    <g id="${prefixe}-feutre" fill="none" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" pointer-events="stroke">
+      ${feutre.map(({couleur, trace}, i) => `<path data-trait="${i}" d="${trace}" stroke="${couleur}"/>`).join('')}
+    </g>
+    <g ${contour} style="mix-blend-mode:multiply;pointer-events:none">${dessinerZones(() => '#fff').replaceAll(/ data-zone="\d+"| pointer-events="all"/g, '')}</g>`;
+  return `
+    <defs>${masques}
+      <clipPath id="${prefixe}-cadre"><path d="${FOND}"/></clipPath>
+      <pattern id="${prefixe}-cible" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+        <rect width="10" height="10" fill="#fff"/><rect width="5" height="10" fill="#cfd6e4"/>
+      </pattern>
+    </defs>
+    <g clip-path="url(#${prefixe}-cadre)">
+    <g ${contour}>${dessinerZones(remplissage)}</g>
+    ${coucheFeutre ?? ''}
+    <g pointer-events="none">
+      <path d="${animal.traits}" fill="none" stroke="${ENCRE}" stroke-width="3" stroke-linecap="round"/>
+      ${dessinerYeux(animal.yeux)}
+    </g>
+    </g>`;
+};
+
+/** Dessin colorié sans numéros, pour la galerie et l'export. */
+const dessinerFini = (animal, prefixe) => {
+  const oeuvre = oeuvreDe(animal);
+  return dessiner(animal, {
+    prefixe,
+    remplissage: i => couleurDe(animal, i) ?? '#fff',
+    feutre: oeuvre.mode === 'libre' ? oeuvre.feutre : undefined
+  });
+};
+
+/* ---------- Application ---------- */
+
+const $ = id => document.getElementById(id);
+const etat = {
+  animal: null,
+  outil: 'pot',
+  numero: 1,
+  couleur: COULEURS_LIBRES[0],
+  historique: [],
+  vue: {x: 0, y: 0, cote: TAILLE}
+};
+
+const oeuvreActuelle = () => oeuvreDe(etat.animal);
+const estMagique = () => oeuvreActuelle().mode === 'magique';
+
+/** Indices des zones visibles d'un animal, éventuellement limités à un numéro. */
+const zonesVisibles = (animal, numero) => animal.zones.flatMap((z, i) =>
+  positionsDe(animal)[i].marge > MARGE_MINIMALE && (!numero || z.numero === numero) ? [i] : []);
+
+/** Vérifie que toutes les zones d'un numéro (ou du dessin entier) sont coloriées. */
+const estTermine = (animal, numero) =>
+  zonesVisibles(animal, numero).every(i => oeuvreDe(animal).magique[i]);
+
+/** Affiche une courte information sous le dessin. */
+const afficherMessage = texte => {
+  $('message').textContent = texte;
+  $('message').classList.add('visible');
+  clearTimeout(afficherMessage.minuteur);
+  afficherMessage.minuteur = setTimeout(() => $('message').classList.remove('visible'), 1600);
+};
+
+/** Avancement affiché sous une vignette. */
+const avancement = animal => {
+  const oeuvre = oeuvreDe(animal);
+  if (oeuvre.mode === 'libre') return 'Libre';
+  const visibles = zonesVisibles(animal);
+  return `${Math.floor(visibles.filter(i => oeuvre.magique[i]).length / visibles.length * 100)} %`;
+};
+
+/** Affiche la liste des animaux. */
+const afficherGalerie = () => {
+  $('galerie').innerHTML = ANIMAUX.map(animal => `
+    <button class="feuille" data-animal="${animal.id}">
+      <svg viewBox="0 0 400 400" aria-hidden="true">${dessinerFini(animal, 'v-' + animal.id)}</svg>
+      <span>${animal.nom}<small>${avancement(animal)}</small></span>
+    </button>`).join('');
+};
+
+/** Affiche les numéros des zones encore vides. */
+const dessinerNumeros = () => {
+  if (!estMagique()) return '';
+  const {animal} = etat;
+  return '<g text-anchor="middle" font-weight="700" pointer-events="none" fill="#1d2b4f">' + zonesVisibles(animal)
+    .filter(i => !oeuvreActuelle().magique[i])
+    .map(i => {
+      const {x, y, marge} = positionsDe(animal)[i];
+      const corps = Math.min(22, Math.max(10, marge * 1.2));
+      return `<text id="numero-${i}" x="${x}" y="${y + corps * .35}" font-size="${corps}" stroke="#fff" stroke-width="3" paint-order="stroke">${animal.zones[i].numero}</text>`;
+    }).join('') + '</g>';
+};
+
+/** Redessine la toile. */
+const afficherToile = () => {
+  const {animal} = etat;
+  $('toile').innerHTML = dessiner(animal, {
+    prefixe: 'toile',
+    remplissage: i => couleurDe(animal, i)
+      ?? (estMagique() && animal.zones[i].numero === etat.numero ? 'url(#toile-cible)' : '#fff'),
+    feutre: estMagique() ? undefined : oeuvreActuelle().feutre
+  }) + dessinerNumeros();
+};
+
+/** Applique le zoom et le déplacement. */
+const afficherVue = () => {
+  const {vue} = etat;
+  vue.cote = Math.min(TAILLE, Math.max(TAILLE / 5, vue.cote));
+  vue.x = Math.min(TAILLE - vue.cote, Math.max(0, vue.x));
+  vue.y = Math.min(TAILLE - vue.cote, Math.max(0, vue.y));
+  $('toile').setAttribute('viewBox', `${vue.x} ${vue.y} ${vue.cote} ${vue.cote}`);
+  $('recentrer').hidden = vue.cote === TAILLE;
+};
+
+/** Affiche les crayons et la couleur active. */
+const afficherCrayons = () => {
+  const magique = estMagique();
+  const couleurs = magique ? oeuvreActuelle().palette : COULEURS_LIBRES;
+  const active = magique ? couleurs[etat.numero - 1] : etat.couleur;
+  $('crayons').innerHTML = couleurs.map((couleur, i) => {
+    const choisi = magique ? i + 1 === etat.numero : couleur === active;
+    const etiquette = magique ? `<em>${estTermine(etat.animal, i + 1) ? '✓' : i + 1}</em>` : '';
+    return `<button class="crayon" data-crayon="${i}" style="--c:${couleur}" aria-pressed="${choisi}" aria-label="Couleur ${i + 1}"><i></i><b>${etiquette}</b></button>`;
+  }).join('');
+  $('pastille').style.setProperty('--c', active);
+  $('nuancier').value = active;
+};
+
+/** Met à jour les boutons de mode, d'outil et d'annulation. */
+const afficherReglages = () => {
+  const {mode} = oeuvreActuelle();
+  document.querySelectorAll('[data-mode]').forEach(b => b.setAttribute('aria-pressed', b.dataset.mode === mode));
+  document.querySelectorAll('[data-outil]').forEach(b => b.setAttribute('aria-pressed', b.dataset.outil === etat.outil));
+  $('outils').hidden = mode === 'magique';
+  $('annuler').disabled = !etat.historique.length;
+};
+
+/** Rafraîchit tout l'atelier. */
+const afficherAtelier = () => {
+  afficherToile();
+  afficherCrayons();
+  afficherReglages();
+};
+
+/** Applique une modification au coloriage, en la rendant annulable. */
+const modifier = action => {
+  etat.historique.push(JSON.stringify(oeuvreActuelle()));
+  if (etat.historique.length > 60) etat.historique.shift();
+  action(oeuvreActuelle());
+  sauvegarder();
+  afficherAtelier();
+};
+
+/** Ouvre l'écran correspondant à l'adresse de la page. */
+const naviguer = () => {
+  const animal = ANIMAUX.find(({id}) => '#' + id === location.hash);
+  $('accueil').hidden = Boolean(animal);
+  $('atelier').hidden = !animal;
+  if (!animal) {
+    afficherGalerie();
+    return;
+  }
+  Object.assign(etat, {animal, numero: 1, historique: [], vue: {x: 0, y: 0, cote: TAILLE}});
+  passerAuNumeroSuivant();
+  $('titre').textContent = animal.nom;
+  afficherVue();
+  afficherAtelier();
+};
+
+/** Sélectionne le prochain numéro qui n'est pas terminé. */
+const passerAuNumeroSuivant = () => {
+  const total = etat.animal.palette.length;
+  for (let i = 0; i < total; i++) {
+    const numero = (etat.numero - 1 + i) % total + 1;
+    if (!estTermine(etat.animal, numero)) {
+      etat.numero = numero;
+      return;
+    }
+  }
+};
+
+/* ---------- Coloriage ---------- */
+
+/** Indice de la zone située sous un point de l'écran, ou undefined. */
+const zoneSous = (x, y) => document.elementsFromPoint(x, y).find(e => e.dataset?.zone)?.dataset.zone;
+
+/** Cherche autour du doigt une zone vide du numéro choisi. */
+const chercherZoneVoisine = (x, y) => {
+  for (const rayon of [0, 9, 16]) {
+    for (let angle = 0; angle < 360; angle += 45) {
+      const radians = angle * Math.PI / 180;
+      const indice = zoneSous(x + rayon * Math.cos(radians), y + rayon * Math.sin(radians));
+      if (indice && etat.animal.zones[indice].numero === etat.numero && !oeuvreActuelle().magique[indice]) return indice;
+    }
+  }
+};
+
+/** Colorie une zone numérotée si la couleur choisie est la bonne. */
+const colorierMagique = (x, y) => {
+  const indice = chercherZoneVoisine(x, y);
+  if (indice === undefined) {
+    signalerErreur(zoneSous(x, y));
+    return;
+  }
+  modifier(oeuvre => {
+    oeuvre.magique[indice] = true;
+    if (estTermine(etat.animal, etat.numero)) passerAuNumeroSuivant();
+  });
+  if (estTermine(etat.animal)) feliciter();
+};
+
+/** Indique le bon numéro quand la couleur ne correspond pas. */
+const signalerErreur = indice => {
+  if (indice === undefined || oeuvreActuelle().magique[indice]) return;
+  const numero = $('numero-' + indice);
+  numero?.classList.remove('tremble');
+  numero?.getBoundingClientRect();
+  numero?.classList.add('tremble');
+  afficherMessage(`Ici, c'est le numéro ${etat.animal.zones[indice].numero}`);
+};
+
+/** Efface le trait de feutre touché, sinon la couleur de la zone. */
+const gommer = (x, y, zoneAussi) => {
+  const trait = document.elementsFromPoint(x, y).find(e => e.dataset?.trait)?.dataset.trait;
+  const indice = zoneSous(x, y);
+  if (trait) modifier(oeuvre => oeuvre.feutre.splice(trait, 1));
+  else if (zoneAussi && oeuvreActuelle().libre[indice]) modifier(oeuvre => delete oeuvre.libre[indice]);
+};
+
+/** Réagit à une touche simple sur le dessin. */
+const toucher = (x, y) => {
+  if (estMagique()) {
+    colorierMagique(x, y);
+    return;
+  }
+  const indice = zoneSous(x, y);
+  if (etat.outil === 'gomme') gommer(x, y, true);
+  else if (indice !== undefined) modifier(oeuvre => { oeuvre.libre[indice] = etat.couleur; });
+};
+
+/* ---------- Gestes ---------- */
+
+const doigts = new Map();
+let geste = null;
+
+/** Convertit un point de l'écran en coordonnées du dessin. */
+const versDessin = (x, y) => {
+  const point = new DOMPoint(x, y).matrixTransform($('toile').getScreenCTM().inverse());
+  return {x: point.x, y: point.y};
+};
+
+/** Milieu et écart des deux doigts posés. */
+const mesurerPincement = () => {
+  const [a, b] = [...doigts.values()];
+  return {x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, ecart: Math.hypot(a.x - b.x, a.y - b.y) || 1};
+};
+
+/** Change le zoom en gardant un point du dessin sous le même point de l'écran. */
+const zoomer = (ancre, x, y, cote) => {
+  etat.vue.cote = Math.min(TAILLE, Math.max(TAILLE / 5, cote));
+  afficherVue();
+  const actuel = versDessin(x, y);
+  etat.vue.x += ancre.x - actuel.x;
+  etat.vue.y += ancre.y - actuel.y;
+  afficherVue();
+};
+
+/** Démarre un trait de feutre provisoire. */
+const commencerTrait = (x, y) => {
+  const point = versDessin(x, y);
+  const chemin = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  chemin.setAttribute('stroke', etat.couleur);
+  $('toile-feutre').append(chemin);
+  geste.chemin = chemin;
+  geste.trace = `M${point.x.toFixed(1)} ${point.y.toFixed(1)}l0 .1`;
+  chemin.setAttribute('d', geste.trace);
+};
+
+$('toile').addEventListener('pointerdown', e => {
+  $('toile').setPointerCapture(e.pointerId);
+  doigts.set(e.pointerId, {x: e.clientX, y: e.clientY});
+  if (doigts.size === 2) {
+    geste?.chemin?.remove();
+    const pincement = mesurerPincement();
+    geste = {type: 'pincer', ecart: pincement.ecart, cote: etat.vue.cote, ancre: versDessin(pincement.x, pincement.y)};
+    return;
+  }
+  if (doigts.size > 2) return;
+  geste = {type: 'toucher', x: e.clientX, y: e.clientY, ancre: versDessin(e.clientX, e.clientY)};
+  if (!estMagique() && etat.outil === 'feutre') {
+    geste.type = 'tracer';
+    commencerTrait(e.clientX, e.clientY);
+  }
+});
+
+$('toile').addEventListener('pointermove', e => {
+  if (!doigts.has(e.pointerId) || !geste) return;
+  doigts.set(e.pointerId, {x: e.clientX, y: e.clientY});
+  if (geste.type === 'pincer' && doigts.size >= 2) {
+    const {x, y, ecart} = mesurerPincement();
+    zoomer(geste.ancre, x, y, geste.cote * geste.ecart / ecart);
+  } else if (geste.type === 'tracer') {
+    const point = versDessin(e.clientX, e.clientY);
+    geste.trace += `L${point.x.toFixed(1)} ${point.y.toFixed(1)}`;
+    geste.chemin.setAttribute('d', geste.trace);
+  } else if (geste.type === 'toucher' && Math.hypot(e.clientX - geste.x, e.clientY - geste.y) > 10) {
+    geste.type = 'glisser';
+  }
+  if (geste.type === 'glisser') {
+    if (!estMagique() && etat.outil === 'gomme') gommer(e.clientX, e.clientY, false);
+    else zoomer(geste.ancre, e.clientX, e.clientY, etat.vue.cote);
+  }
+});
+
+$('toile').addEventListener('pointerup', e => {
+  doigts.delete(e.pointerId);
+  if (geste?.type === 'toucher') toucher(e.clientX, e.clientY);
+  if (geste?.type === 'tracer') {
+    const {trace} = geste;
+    modifier(oeuvre => oeuvre.feutre.push({couleur: etat.couleur, trace}));
+  }
+  if (geste?.type !== 'pincer' || !doigts.size) geste = null;
+});
+
+$('toile').addEventListener('pointercancel', e => {
+  doigts.delete(e.pointerId);
+  geste?.chemin?.remove();
+  geste = null;
+});
+
+$('toile').addEventListener('wheel', e => {
+  e.preventDefault();
+  zoomer(versDessin(e.clientX, e.clientY), e.clientX, e.clientY, etat.vue.cote * (e.deltaY > 0 ? 1.12 : .89));
+}, {passive: false});
+
+/* ---------- Export ---------- */
+
+/** Convertit le coloriage en image PNG. */
+const exporter = async () => {
+  const source = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" width="1200" height="1200">${dessinerFini(etat.animal, 'export')}</svg>`;
+  const image = new Image();
+  image.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(source);
+  await image.decode();
+  const toileCachee = document.createElement('canvas');
+  toileCachee.width = toileCachee.height = 1200;
+  toileCachee.getContext('2d').drawImage(image, 0, 0, 1200, 1200);
+  return toileCachee.toDataURL('image/png');
+};
+
+/** Montre l'image finale dans une fenêtre. */
+const montrerResultat = async titre => {
+  $('resultat-titre').textContent = titre;
+  $('image').src = await exporter();
+  $('resultat').showModal();
+};
+
+/** Fête un coloriage magique terminé. */
+const feliciter = () => {
+  oeuvreActuelle().palette.concat(oeuvreActuelle().palette, oeuvreActuelle().palette).forEach(couleur => {
+    const confetti = document.createElement('i');
+    confetti.className = 'confetti';
+    confetti.style.cssText = `left:${Math.random() * 100}vw;background:${couleur};animation-delay:${Math.random()}s`;
+    $('resultat').append(confetti);
+    setTimeout(() => confetti.remove(), 3800);
+  });
+  montrerResultat('Bravo, c\'est fini !');
+};
+
+/* ---------- Commandes ---------- */
+
+$('galerie').addEventListener('click', e => {
+  const feuille = e.target.closest('[data-animal]');
+  if (feuille) location.hash = feuille.dataset.animal;
+});
+$('hasard').addEventListener('click', () => {
+  location.hash = ANIMAUX[Math.floor(Math.random() * ANIMAUX.length)].id;
+});
+$('retour').addEventListener('click', () => { location.hash = 'accueil'; });
+
+$('annuler').addEventListener('click', () => {
+  oeuvres[etat.animal.id] = JSON.parse(etat.historique.pop());
+  sauvegarder();
+  afficherAtelier();
+});
+$('effacer').addEventListener('click', () => $('confirmation').showModal());
+$('confirmer').addEventListener('click', () => {
+  $('confirmation').close();
+  modifier(oeuvre => {
+    if (oeuvre.mode === 'magique') oeuvre.magique = {};
+    else Object.assign(oeuvre, {libre: {}, feutre: []});
+  });
+});
+$('enregistrer').addEventListener('click', () => montrerResultat('Ton coloriage'));
+$('recentrer').addEventListener('click', () => {
+  etat.vue = {x: 0, y: 0, cote: TAILLE};
+  afficherVue();
+});
+
+$('modes').addEventListener('click', e => {
+  const {mode} = e.target.dataset;
+  if (!mode) return;
+  oeuvreActuelle().mode = mode;
+  etat.historique = [];
+  sauvegarder();
+  afficherAtelier();
+});
+$('outils').addEventListener('click', e => {
+  if (!e.target.dataset.outil) return;
+  etat.outil = e.target.dataset.outil;
+  afficherReglages();
+});
+
+$('crayons').addEventListener('click', e => {
+  const crayon = e.target.closest('[data-crayon]');
+  if (!crayon) return;
+  const indice = Number(crayon.dataset.crayon);
+  if (estMagique()) etat.numero = indice + 1;
+  else etat.couleur = COULEURS_LIBRES[indice];
+  const defilement = $('crayons').scrollLeft;
+  afficherAtelier();
+  $('crayons').scrollLeft = defilement;
+});
+$('nuancier').addEventListener('change', e => {
+  const couleur = e.target.value;
+  if (estMagique()) modifier(oeuvre => { oeuvre.palette[etat.numero - 1] = couleur; });
+  else {
+    etat.couleur = couleur;
+    afficherCrayons();
+  }
+});
+
+document.querySelectorAll('[data-fermer]').forEach(b => b.addEventListener('click', () => b.closest('dialog').close()));
+$('telecharger').hidden = window.self !== window.top;
+$('telecharger').addEventListener('click', () => {
+  const lien = document.createElement('a');
+  lien.href = $('image').src;
+  lien.download = `coloriage-${etat.animal.id}.png`;
+  lien.click();
+});
+
+const [lion] = ANIMAUX;
+$('mascotte').innerHTML = dessiner(lion, {
+  prefixe: 'mascotte',
+  remplissage: i => lion.palette[lion.zones[i].numero - 1],
+  depuis: 3
+});
+addEventListener('hashchange', naviguer);
+naviguer();
+}
+</script>
+</body>
+</html>
