@@ -76,6 +76,7 @@ svg{display:block}
 .reglages{display:grid;gap:8px;padding:0 12px 8px}
 #papier{flex:1;min-height:0;margin:0 12px;background:var(--papier);border-radius:14px;position:relative;overflow:hidden;box-shadow:0 5px 0 #d99a10}
 #toile{width:100%;height:100%;touch-action:none;user-select:none;-webkit-user-select:none}
+#deselectionner{position:absolute;left:10px;top:10px}
 #recentrer{position:absolute;right:10px;top:10px}
 #message{position:absolute;left:50%;bottom:12px;translate:-50% 0;background:var(--encre);color:#fff;border-radius:20px;padding:6px 16px;font-size:16px;white-space:nowrap;opacity:0;transition:opacity .2s;pointer-events:none}
 #message.visible{opacity:1}
@@ -115,6 +116,7 @@ svg{display:block}
   </div>
   <div id="papier">
     <svg id="toile" role="img" aria-label="Dessin à colorier"></svg>
+    <button class="bouton" id="deselectionner" hidden>Toute la feuille</button>
     <button class="bouton" id="recentrer" hidden>Voir tout</button>
     <p id="message" role="status"></p>
   </div>
@@ -155,6 +157,7 @@ dialog img{width:100%;border-radius:10px;margin:8px 0;-webkit-touch-callout:defa
 </dialog>
 
 <script src="formes.js"></script>
+<script src="morceaux.js"></script>
 <script src="dessins/animaux.js"></script>
 <script src="dessins/ocean.js"></script>
 <script src="dessins/dinosaures.js"></script>
@@ -194,100 +197,28 @@ const sauvegarder = () => {
   }
 };
 
+/** Étend à tous leurs morceaux les zones coloriées avant le découpage en morceaux. */
+const convertirAnciennesZones = (modele, couleurs) => Object.fromEntries(Object.entries(couleurs).flatMap(([cle, valeur]) =>
+  cle.includes('-') ? [[cle, valeur]] : morceauxDeZone(modele, Number(cle)).map(morceau => [morceau.cle, valeur])));
+
 /** Renvoie le coloriage d'un modèle, vierge s'il n'a pas encore été commencé. */
-const oeuvreDe = modele => oeuvres[modele.id] ??= {
-  mode: 'magique',
-  palette: [...modele.palette],
-  magique: {},
-  libre: {},
-  feutre: []
-};
-
-/* ---------- Numéros ---------- */
-
-const GRILLE = 200;
-const MARGE_MINIMALE = 3;
-
-/** Couleur propre à un numéro de zone, qui permet d'écarter les pixels mélangés par le lissage des bords. */
-const signature = numero => [numero, numero * 57 % 256, numero * 97 % 256];
-
-/** Dessine une grille où chaque pixel vaut l'indice de la zone visible plus un, ou zéro sous les yeux et les traits. */
-const cartographier = modele => {
-  const toileCachee = document.createElement('canvas');
-  toileCachee.width = toileCachee.height = GRILLE;
-  const contexte = toileCachee.getContext('2d', {willReadFrequently: true});
-  contexte.scale(GRILLE / TAILLE, GRILLE / TAILLE);
-  modele.zones.forEach((z, i) => {
-    contexte.save();
-    if (z.masque) contexte.clip(new Path2D(z.masque));
-    contexte.fillStyle = `rgb(${signature(i + 1).join()})`;
-    contexte.fill(new Path2D(z.trace));
-    contexte.restore();
-  });
-  contexte.strokeStyle = contexte.fillStyle = '#000';
-  contexte.lineWidth = 4;
-  contexte.stroke(new Path2D(modele.traits));
-  modele.yeux.forEach(([x, y, rayon, blanc]) => contexte.fill(new Path2D(ovale(x, y, blanc ?? rayon))));
-  const pixels = contexte.getImageData(0, 0, GRILLE, GRILLE).data;
-  return Uint8Array.from({length: GRILLE * GRILLE}, (_, i) => {
-    const [rouge, vert, bleu] = pixels.subarray(i * 4, i * 4 + 3);
-    const attendu = signature(rouge);
-    return attendu[1] === vert && attendu[2] === bleu ? rouge : 0;
-  });
-};
-
-/**
- * Place chaque numéro au point le plus éloigné des bords de sa zone visible.
- * @returns {{x: number, y: number, marge: number}[]} une position par zone
- */
-const placerNumeros = modele => {
-  const carte = cartographier(modele);
-  const distances = new Float32Array(GRILLE * GRILLE);
-  const meilleurs = modele.zones.map(() => ({x: 0, y: 0, marge: 0}));
-  const estBord = (x, y) => x === 0 || y === 0 || x === GRILLE - 1 || y === GRILLE - 1;
-  const rapprocher = (i, voisins) => {
-    for (const [decalage, cout] of voisins) {
-      const j = i + decalage;
-      distances[i] = Math.min(distances[i], carte[j] === carte[i] ? distances[j] + cout : 1);
-    }
-  };
-  const avant = [[-1, 1], [-GRILLE, 1], [-GRILLE - 1, 1.4], [-GRILLE + 1, 1.4]];
-  const arriere = avant.map(([decalage, cout]) => [-decalage, cout]);
-
-  for (let y = 0; y < GRILLE; y++) {
-    for (let x = 0; x < GRILLE; x++) {
-      const i = y * GRILLE + x;
-      distances[i] = estBord(x, y) ? 1 : Infinity;
-      if (!estBord(x, y)) rapprocher(i, avant);
-    }
+const oeuvreDe = modele => {
+  const oeuvre = oeuvres[modele.id] ??= {mode: 'magique', palette: [...modele.palette], magique: {}, libre: {}, feutre: [], parMorceau: true};
+  if (!oeuvre.parMorceau) {
+    oeuvre.magique = convertirAnciennesZones(modele, oeuvre.magique);
+    oeuvre.libre = convertirAnciennesZones(modele, oeuvre.libre);
+    oeuvre.parMorceau = true;
   }
-  for (let y = GRILLE - 1; y >= 0; y--) {
-    for (let x = GRILLE - 1; x >= 0; x--) {
-      const i = y * GRILLE + x;
-      if (!estBord(x, y)) rapprocher(i, arriere);
-      const meilleur = meilleurs[carte[i] - 1];
-      if (meilleur && distances[i] > meilleur.marge) Object.assign(meilleur, {x, y, marge: distances[i]});
-    }
-  }
-  const echelle = TAILLE / GRILLE;
-  return meilleurs.map(({x, y, marge}) => ({x: (x + .5) * echelle, y: (y + .5) * echelle, marge: marge * echelle}));
-};
-
-const positions = new Map();
-
-/** Positions des numéros d'un modèle, calculées une seule fois. */
-const positionsDe = modele => {
-  if (!positions.has(modele.id)) positions.set(modele.id, placerNumeros(modele));
-  return positions.get(modele.id);
+  return oeuvre;
 };
 
 /* ---------- Rendu ---------- */
 
-/** Couleur actuelle d'une zone, ou undefined si elle est vide. */
-const couleurDe = (modele, indice) => {
+/** Couleur actuelle d'un morceau, ou undefined s'il est vide. */
+const couleurDe = (modele, {cle, numero}) => {
   const oeuvre = oeuvreDe(modele);
-  if (oeuvre.mode === 'libre') return oeuvre.libre[indice];
-  return oeuvre.magique[indice] && oeuvre.palette[modele.zones[indice].numero - 1];
+  if (oeuvre.mode === 'libre') return oeuvre.libre[cle];
+  return oeuvre.magique[cle] && oeuvre.palette[numero - 1];
 };
 
 /** Dessine les yeux d'un modèle. */
@@ -296,28 +227,62 @@ const dessinerYeux = yeux => yeux.map(([x, y, rayon, blanc]) => `
   <circle cx="${x}" cy="${y}" r="${rayon}" fill="${ENCRE}"/>
   <circle cx="${x - rayon * .3}" cy="${y - rayon * .35}" r="${rayon * .35}" fill="#fff"/>`).join('');
 
+/** Contour commun à toutes les zones. */
+const CONTOUR = `stroke="${ENCRE}" stroke-width="3" stroke-linejoin="round"`;
+const FEUTRE = 'fill="none" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"';
+
+/** Dessine les traits de feutre limités à un morceau, ou les traits libres si aucun n'est donné. */
+const dessinerFeutre = (feutre, cle) => feutre
+  .map((trait, i) => trait.morceau === cle ? `<path data-trait="${i}" d="${trait.trace}" stroke="${trait.couleur}"/>` : '').join('');
+
+/**
+ * Dessine les couleurs et les traits de feutre des morceaux d'une zone, à sa place dans l'empilement.
+ * @param {object} modele modèle dessiné
+ * @param {number} indice indice de la zone
+ * @param {object} options options de {@link dessiner}
+ * @returns {string} contenu SVG, vide si la zone est d'une seule couleur et sans feutre
+ */
+const dessinerMorceaux = (modele, indice, {prefixe, couleurMorceau, feutre = [], selection}) => {
+  const freres = morceauxDeZone(modele, indice);
+  const unis = new Set(freres.map(couleurMorceau)).size === 1;
+  return freres.map(morceau => {
+    const {cle} = morceau;
+    const traits = dessinerFeutre(feutre, cle);
+    if (unis && !traits && cle !== selection) return '';
+    const id = `${prefixe}-m${cle}`;
+    const decoupe = freres.length > 1
+      ? `<clipPath id="${id}"><path d="${decoupeDe(modele, morceau)}"/></clipPath><g clip-path="url(#${id})">` : '<g>';
+    const {trace, masque} = modele.zones[indice];
+    return `${decoupe}
+      <clipPath id="${id}-zone"${masque ? ` clip-path="url(#${prefixe}-${indice})"` : ''}><path d="${trace}"/></clipPath>
+      ${unis ? '' : `<path d="${trace}" fill="${couleurMorceau(morceau)}"${masque ? ` clip-path="url(#${prefixe}-${indice})"` : ''}/>`}
+      <g clip-path="url(#${id}-zone)"><g ${FEUTRE}${cle === selection ? ` id="${prefixe}-feutre"` : ''}>${traits}</g></g></g>`;
+  }).join('');
+};
+
 /**
  * Construit le contenu SVG d'un dessin.
- * @param {object} modele modele à dessiner
+ * @param {object} modele modèle à dessiner
  * @param {object} options
  * @param {string} options.prefixe préfixe des identifiants de masque
- * @param {(indice: number) => string} options.remplissage couleur de chaque zone
+ * @param {(indice: number) => string} [options.couleurZone] couleur de chaque zone, si elle est toujours unie
+ * @param {(morceau: object) => string} [options.couleurMorceau] couleur de chaque morceau
  * @param {object[]} [options.feutre] traits de feutre, absents en mode magique
+ * @param {string} [options.selection] clé du morceau choisi pour le feutre
  * @param {number} [options.depuis] première zone affichée
  * @returns {string} contenu SVG
  */
-const dessiner = (modele, {prefixe, remplissage, feutre, depuis = 0}) => {
+const dessiner = (modele, options) => {
+  const {prefixe, couleurMorceau, feutre, selection, depuis = 0} = options;
+  const couleurZone = options.couleurZone ?? (i => couleurMorceau(morceauxDeZone(modele, i)[0]));
   const masques = modele.zones.map((z, i) => z.masque
     ? `<clipPath id="${prefixe}-${i}"><path d="${z.masque}"/></clipPath>` : '').join('');
-  const dessinerZones = couleur => modele.zones.map((z, i) => i < depuis ? '' : `
-    <path data-zone="${i}" d="${z.trace}" fill="${couleur(i)}" pointer-events="all"${z.masque ? ` clip-path="url(#${prefixe}-${i})"` : ''}/>
-    ${z.masque && z.masque !== modele.zones[i + 1]?.masque ? `<path d="${z.masque}" fill="none" pointer-events="none"/>` : ''}`).join('');
-  const contour = `stroke="${ENCRE}" stroke-width="3" stroke-linejoin="round"`;
+  const dessinerZones = (couleur, contenu) => modele.zones.map((z, i) => i < depuis ? '' : `
+    <path d="${z.trace}" fill="${couleur(i)}"${z.masque ? ` clip-path="url(#${prefixe}-${i})"` : ''}/>${contenu(i)}
+    ${z.masque && z.masque !== modele.zones[i + 1]?.masque ? `<path d="${z.masque}" fill="none"/>` : ''}`).join('');
   const coucheFeutre = feutre && `
-    <g id="${prefixe}-feutre" fill="none" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" pointer-events="stroke">
-      ${feutre.map(({couleur, trace}, i) => `<path data-trait="${i}" d="${trace}" stroke="${couleur}"/>`).join('')}
-    </g>
-    <g ${contour} style="mix-blend-mode:multiply;pointer-events:none">${dessinerZones(() => '#fff').replaceAll(/ data-zone="\d+"| pointer-events="all"/g, '')}</g>`;
+    <g ${FEUTRE}${selection ? '' : ` id="${prefixe}-feutre"`}>${dessinerFeutre(feutre)}</g>
+    <g ${CONTOUR} style="mix-blend-mode:multiply">${dessinerZones(() => '#fff', () => '')}</g>`;
   return `
     <defs>${masques}
       <clipPath id="${prefixe}-cadre"><path d="${FOND}"/></clipPath>
@@ -326,21 +291,26 @@ const dessiner = (modele, {prefixe, remplissage, feutre, depuis = 0}) => {
       </pattern>
     </defs>
     <g clip-path="url(#${prefixe}-cadre)">
-    <g ${contour}>${dessinerZones(remplissage)}</g>
+    <g ${CONTOUR}>${dessinerZones(couleurZone, i => couleurMorceau ? dessinerMorceaux(modele, i, options) : '')}</g>
     ${coucheFeutre ?? ''}
-    <g pointer-events="none">
+    <g>
       <path d="${modele.traits}" fill="none" stroke="${ENCRE}" stroke-width="3" stroke-linecap="round"/>
       ${dessinerYeux(modele.yeux)}
     </g>
     </g>`;
 };
 
+/** Indique si un coloriage contient au moins une couleur ou un trait. */
+const estCommence = ({mode, magique, libre, feutre}) =>
+  Object.keys(mode === 'libre' ? libre : magique).length > 0 || (mode === 'libre' && feutre.length > 0);
+
 /** Dessin colorié sans numéros, pour la galerie et l'export. */
 const dessinerFini = (modele, prefixe) => {
   const oeuvre = oeuvreDe(modele);
+  if (!estCommence(oeuvre)) return dessiner(modele, {prefixe, couleurZone: () => '#fff'});
   return dessiner(modele, {
     prefixe,
-    remplissage: i => couleurDe(modele, i) ?? '#fff',
+    couleurMorceau: morceau => couleurDe(modele, morceau) ?? '#fff',
     feutre: oeuvre.mode === 'libre' ? oeuvre.feutre : undefined
   });
 };
@@ -354,41 +324,42 @@ const etat = {
   numero: 1,
   couleur: COULEURS_LIBRES[0],
   historique: [],
+  selection: undefined,
   vue: {x: 0, y: 0, cote: TAILLE}
 };
 
 const oeuvreActuelle = () => oeuvreDe(etat.modele);
 const estMagique = () => oeuvreActuelle().mode === 'magique';
 
-/** Indices des zones visibles d'un modèle, éventuellement limités à un numéro. */
-const zonesVisibles = (modele, numero) => modele.zones.flatMap((z, i) =>
-  positionsDe(modele)[i].marge > MARGE_MINIMALE && (!numero || z.numero === numero) ? [i] : []);
+/** Morceaux assez grands pour porter un numéro, éventuellement limités à un numéro. */
+const morceauxNumerotes = (modele, numero) => decoupageDe(modele).morceaux
+  .filter(morceau => morceau.marge > MARGE_MINIMALE && (!numero || morceau.numero === numero));
 
-/** Vérifie que toutes les zones d'un numéro (ou du dessin entier) sont coloriées. */
+/** Vérifie que tous les morceaux d'un numéro (ou du dessin entier) sont coloriés. */
 const estTermine = (modele, numero) =>
-  zonesVisibles(modele, numero).every(i => oeuvreDe(modele).magique[i]);
+  morceauxNumerotes(modele, numero).every(({cle}) => oeuvreDe(modele).magique[cle]);
 
 /** Affiche une courte information sous le dessin. */
 const afficherMessage = texte => {
   $('message').textContent = texte;
   $('message').classList.add('visible');
   clearTimeout(afficherMessage.minuteur);
-  afficherMessage.minuteur = setTimeout(() => $('message').classList.remove('visible'), 1600);
+  afficherMessage.minuteur = setTimeout(() => $('message').classList.remove('visible'), 2200);
 };
 
 /** Avancement affiché sous une vignette. */
 const avancement = modele => {
   const oeuvre = oeuvreDe(modele);
   if (oeuvre.mode === 'libre') return 'Libre';
-  if (!Object.keys(oeuvre.magique).length) return '';
-  const visibles = zonesVisibles(modele);
-  return `${Math.floor(visibles.filter(i => oeuvre.magique[i]).length / visibles.length * 100)} %`;
+  if (!estCommence(oeuvre)) return '';
+  const visibles = morceauxNumerotes(modele);
+  return `${Math.floor(visibles.filter(({cle}) => oeuvre.magique[cle]).length / visibles.length * 100)} %`;
 };
 
 /** Coloriage terminé d'un modèle, avec ses couleurs d'origine. */
 const dessinerExemple = (modele, prefixe, depuis = 0) => dessiner(modele, {
   prefixe,
-  remplissage: i => modele.palette[modele.zones[i].numero - 1],
+  couleurZone: i => modele.palette[modele.zones[i].numero - 1],
   depuis
 });
 
@@ -411,17 +382,23 @@ const afficherGalerie = ({nom, dessins}) => {
     </button>`).join('');
 };
 
-/** Affiche les numéros des zones encore vides. */
+/** Affiche les numéros des morceaux encore vides. */
 const dessinerNumeros = () => {
   if (!estMagique()) return '';
-  const {modele} = etat;
-  return '<g text-anchor="middle" font-weight="700" pointer-events="none" fill="#1d2b4f">' + zonesVisibles(modele)
-    .filter(i => !oeuvreActuelle().magique[i])
-    .map(i => {
-      const {x, y, marge} = positionsDe(modele)[i];
+  return '<g text-anchor="middle" font-weight="700" pointer-events="none" fill="#1d2b4f">' + morceauxNumerotes(etat.modele)
+    .filter(({cle}) => !oeuvreActuelle().magique[cle])
+    .map(({cle, numero, x, y, marge}) => {
       const corps = Math.min(22, Math.max(10, marge * 1.2));
-      return `<text id="numero-${i}" x="${x}" y="${y + corps * .35}" font-size="${corps}" stroke="#fff" stroke-width="3" paint-order="stroke">${modele.zones[i].numero}</text>`;
+      return `<text id="numero-${cle}" x="${x}" y="${y + corps * .35}" font-size="${corps}" stroke="#fff" stroke-width="3" paint-order="stroke">${numero}</text>`;
     }).join('') + '</g>';
+};
+
+/** Assombrit tout le dessin sauf le morceau choisi. */
+const dessinerVoile = () => {
+  if (!etat.selection) return '';
+  const {morceaux, carte} = decoupageDe(etat.modele);
+  const choisi = morceaux.findIndex(({cle}) => cle === etat.selection);
+  return `<path d="${tracerCases(i => carte[i] !== choisi)}" fill="${ENCRE}" opacity=".45" pointer-events="none"/>`;
 };
 
 /** Redessine la toile. */
@@ -429,10 +406,18 @@ const afficherToile = () => {
   const {modele} = etat;
   $('toile').innerHTML = dessiner(modele, {
     prefixe: 'toile',
-    remplissage: i => couleurDe(modele, i)
-      ?? (estMagique() && modele.zones[i].numero === etat.numero ? 'url(#toile-cible)' : '#fff'),
-    feutre: estMagique() ? undefined : oeuvreActuelle().feutre
-  }) + dessinerNumeros();
+    couleurMorceau: morceau => couleurDe(modele, morceau)
+      ?? (estMagique() && morceau.numero === etat.numero ? 'url(#toile-cible)' : '#fff'),
+    feutre: estMagique() ? undefined : oeuvreActuelle().feutre,
+    selection: etat.selection
+  }) + dessinerVoile() + dessinerNumeros();
+  $('deselectionner').hidden = !etat.selection;
+};
+
+/** Choisit le morceau dans lequel le feutre est limité, ou tout le dessin si aucun n'est donné. */
+const selectionner = morceau => {
+  etat.selection = morceau?.cle;
+  afficherToile();
 };
 
 /** Applique le zoom et le déplacement. */
@@ -485,13 +470,13 @@ const modifier = action => {
 };
 
 /** Colorie aussi les morceaux trop petits pour porter un numéro. */
-const completerNumero = (oeuvre, numero) => etat.modele.zones.forEach((z, i) => {
-  if (z.numero === numero) oeuvre.magique[i] = true;
+const completerNumero = (oeuvre, numero) => decoupageDe(etat.modele).morceaux.forEach(morceau => {
+  if (morceau.numero === numero) oeuvre.magique[morceau.cle] = true;
 });
 
 /** Colorie d'avance les numéros qui n'ont que des morceaux trop petits. */
 const colorierDetails = oeuvre => etat.modele.palette.forEach((_, i) => {
-  if (!zonesVisibles(etat.modele, i + 1).length) completerNumero(oeuvre, i + 1);
+  if (!morceauxNumerotes(etat.modele, i + 1).length) completerNumero(oeuvre, i + 1);
 });
 
 /** Ouvre l'écran correspondant à l'adresse de la page. */
@@ -504,7 +489,7 @@ const naviguer = () => {
   scrollTo(0, 0);
   if (categorie) afficherGalerie(categorie);
   if (!modele) return;
-  Object.assign(etat, {modele, numero: 1, historique: [], vue: {x: 0, y: 0, cote: TAILLE}});
+  Object.assign(etat, {modele, numero: 1, historique: [], selection: undefined, vue: {x: 0, y: 0, cote: TAILLE}});
   colorierDetails(oeuvreActuelle());
   passerAuNumeroSuivant();
   $('titre').textContent = modele.nom;
@@ -526,29 +511,32 @@ const passerAuNumeroSuivant = () => {
 
 /* ---------- Coloriage ---------- */
 
-/** Indice de la zone située sous un point de l'écran, ou undefined. */
-const zoneSous = (x, y) => document.elementsFromPoint(x, y).find(e => e.dataset?.zone)?.dataset.zone;
+/** Morceau situé sous un point de l'écran, ou undefined. */
+const morceauSous = (x, y) => {
+  const point = versDessin(x, y);
+  return morceauAu(etat.modele, point.x, point.y);
+};
 
-/** Cherche autour du doigt une zone vide du numéro choisi. */
-const chercherZoneVoisine = (x, y) => {
+/** Cherche autour du doigt un morceau vide du numéro choisi. */
+const chercherMorceauVoisin = (x, y) => {
   for (const rayon of [0, 9, 16]) {
     for (let angle = 0; angle < 360; angle += 45) {
       const radians = angle * Math.PI / 180;
-      const indice = zoneSous(x + rayon * Math.cos(radians), y + rayon * Math.sin(radians));
-      if (indice && etat.modele.zones[indice].numero === etat.numero && !oeuvreActuelle().magique[indice]) return indice;
+      const morceau = morceauSous(x + rayon * Math.cos(radians), y + rayon * Math.sin(radians));
+      if (morceau?.numero === etat.numero && !oeuvreActuelle().magique[morceau.cle]) return morceau;
     }
   }
 };
 
-/** Colorie une zone numérotée si la couleur choisie est la bonne. */
+/** Colorie un morceau numéroté si la couleur choisie est la bonne. */
 const colorierMagique = (x, y) => {
-  const indice = chercherZoneVoisine(x, y);
-  if (indice === undefined) {
-    signalerErreur(zoneSous(x, y));
+  const morceau = chercherMorceauVoisin(x, y);
+  if (!morceau) {
+    signalerErreur(morceauSous(x, y));
     return;
   }
   modifier(oeuvre => {
-    oeuvre.magique[indice] = true;
+    oeuvre.magique[morceau.cle] = true;
     if (!estTermine(etat.modele, etat.numero)) return;
     completerNumero(oeuvre, etat.numero);
     passerAuNumeroSuivant();
@@ -557,21 +545,29 @@ const colorierMagique = (x, y) => {
 };
 
 /** Indique le bon numéro quand la couleur ne correspond pas. */
-const signalerErreur = indice => {
-  if (indice === undefined || oeuvreActuelle().magique[indice]) return;
-  const numero = $('numero-' + indice);
+const signalerErreur = morceau => {
+  if (!morceau || oeuvreActuelle().magique[morceau.cle]) return;
+  const numero = $('numero-' + morceau.cle);
   numero?.classList.remove('tremble');
   numero?.getBoundingClientRect();
   numero?.classList.add('tremble');
-  afficherMessage(`Ici, c'est le numéro ${etat.modele.zones[indice].numero}`);
+  afficherMessage(`Ici, c'est le numéro ${morceau.numero}`);
 };
 
-/** Efface le trait de feutre touché, sinon la couleur de la zone. */
-const gommer = (x, y, zoneAussi) => {
-  const trait = document.elementsFromPoint(x, y).find(e => e.dataset?.trait)?.dataset.trait;
-  const indice = zoneSous(x, y);
-  if (trait) modifier(oeuvre => oeuvre.feutre.splice(trait, 1));
-  else if (zoneAussi && oeuvreActuelle().libre[indice]) modifier(oeuvre => delete oeuvre.libre[indice]);
+/** Indice du dernier trait de feutre visible sous un point de l'écran, ou -1. */
+const traitSous = (x, y, morceau) => {
+  const {x: px, y: py} = versDessin(x, y);
+  return oeuvreActuelle().feutre.findLastIndex((trait, i) =>
+    (!trait.morceau || trait.morceau === morceau?.cle)
+    && document.querySelector(`#toile [data-trait="${i}"]`).isPointInStroke(new DOMPoint(px, py)));
+};
+
+/** Efface le trait de feutre touché, sinon la couleur du morceau. */
+const gommer = (x, y, couleurAussi) => {
+  const morceau = morceauSous(x, y);
+  const trait = traitSous(x, y, morceau);
+  if (trait >= 0) modifier(oeuvre => oeuvre.feutre.splice(trait, 1));
+  else if (couleurAussi && oeuvreActuelle().libre[morceau?.cle]) modifier(oeuvre => delete oeuvre.libre[morceau.cle]);
 };
 
 /** Réagit à une touche simple sur le dessin. */
@@ -580,9 +576,16 @@ const toucher = (x, y) => {
     colorierMagique(x, y);
     return;
   }
-  const indice = zoneSous(x, y);
+  const morceau = morceauSous(x, y);
   if (etat.outil === 'gomme') gommer(x, y, true);
-  else if (indice !== undefined) modifier(oeuvre => { oeuvre.libre[indice] = etat.couleur; });
+  else if (morceau) modifier(oeuvre => { oeuvre.libre[morceau.cle] = etat.couleur; });
+};
+
+/** Termine un trait de feutre : une touche simple sur un autre morceau le choisit, sinon le trait est gardé. */
+const terminerTrait = ({x, y, trace, aBouge}) => {
+  const morceau = morceauSous(x, y);
+  if (!aBouge && morceau && morceau.cle !== etat.selection) selectionner(morceau);
+  else modifier(oeuvre => oeuvre.feutre.push({couleur: etat.couleur, trace, morceau: etat.selection}));
 };
 
 /* ---------- Gestes ---------- */
@@ -648,6 +651,7 @@ $('toile').addEventListener('pointermove', e => {
     zoomer(geste.ancre, x, y, geste.cote * geste.ecart / ecart);
   } else if (geste.type === 'tracer') {
     const point = versDessin(e.clientX, e.clientY);
+    geste.aBouge ||= Math.hypot(e.clientX - geste.x, e.clientY - geste.y) > 8;
     geste.trace += `L${point.x.toFixed(1)} ${point.y.toFixed(1)}`;
     geste.chemin.setAttribute('d', geste.trace);
   } else if (geste.type === 'toucher' && Math.hypot(e.clientX - geste.x, e.clientY - geste.y) > 10) {
@@ -662,10 +666,7 @@ $('toile').addEventListener('pointermove', e => {
 $('toile').addEventListener('pointerup', e => {
   doigts.delete(e.pointerId);
   if (geste?.type === 'toucher') toucher(e.clientX, e.clientY);
-  if (geste?.type === 'tracer') {
-    const {trace} = geste;
-    modifier(oeuvre => oeuvre.feutre.push({couleur: etat.couleur, trace}));
-  }
+  if (geste?.type === 'tracer') terminerTrait(geste);
   if (geste?.type !== 'pincer' || !doigts.size) geste = null;
 });
 
@@ -748,6 +749,7 @@ $('confirmer').addEventListener('click', () => {
   });
 });
 $('enregistrer').addEventListener('click', () => montrerResultat('Ton coloriage'));
+$('deselectionner').addEventListener('click', () => selectionner());
 $('recentrer').addEventListener('click', () => {
   etat.vue = {x: 0, y: 0, cote: TAILLE};
   afficherVue();
@@ -758,13 +760,16 @@ $('modes').addEventListener('click', e => {
   if (!mode) return;
   oeuvreActuelle().mode = mode;
   etat.historique = [];
+  etat.selection = undefined;
   sauvegarder();
   afficherAtelier();
 });
 $('outils').addEventListener('click', e => {
   if (!e.target.dataset.outil) return;
   etat.outil = e.target.dataset.outil;
+  selectionner();
   afficherReglages();
+  if (etat.outil === 'feutre') afficherMessage('Touche une zone pour ne pas dépasser');
 });
 
 $('crayons').addEventListener('click', e => {

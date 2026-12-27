@@ -1,0 +1,195 @@
+const GRILLE = 200;
+const CASE = TAILLE / GRILLE;
+const MARGE_MINIMALE = 3;
+const TAILLE_MINIMALE = 8;
+const VIDE = -1;
+
+/** Dessine sur une petite toile et renvoie ses pixels. */
+const lirePixels = tracer => {
+  const toileCachee = document.createElement('canvas');
+  toileCachee.width = toileCachee.height = GRILLE;
+  const contexte = toileCachee.getContext('2d', {willReadFrequently: true});
+  contexte.scale(1 / CASE, 1 / CASE);
+  tracer(contexte);
+  return contexte.getImageData(0, 0, GRILLE, GRILLE).data;
+};
+
+/** Couleur propre à un numéro de zone, qui permet d'écarter les pixels mélangés par le lissage des bords. */
+const signature = numero => [numero, numero * 57 % 256, numero * 97 % 256];
+
+/** Indice de la zone visible dans chaque case de la grille. */
+const cartographierZones = modele => {
+  const pixels = lirePixels(contexte => modele.zones.forEach((z, i) => {
+    contexte.save();
+    if (z.masque) contexte.clip(new Path2D(z.masque));
+    contexte.fillStyle = `rgb(${signature(i + 1).join()})`;
+    contexte.fill(new Path2D(z.trace));
+    contexte.restore();
+  }));
+  return Int16Array.from({length: GRILLE * GRILLE}, (_, i) => {
+    const [rouge, vert, bleu] = pixels.subarray(i * 4, i * 4 + 3);
+    const attendu = signature(rouge);
+    return attendu[1] === vert && attendu[2] === bleu ? rouge - 1 : VIDE;
+  });
+};
+
+/** Repère les cases occupées par les yeux et les traits, où un numéro serait illisible. */
+const cartographierObstacles = modele => {
+  const pixels = lirePixels(contexte => {
+    contexte.lineWidth = 4;
+    contexte.stroke(new Path2D(modele.traits));
+    modele.yeux.forEach(([x, y, rayon, blanc]) => contexte.fill(new Path2D(ovale(x, y, blanc ?? rayon))));
+  });
+  return Uint8Array.from({length: GRILLE * GRILLE}, (_, i) => pixels[i * 4 + 3]);
+};
+
+/** Cases situées au-dessus, au-dessous, à gauche et à droite d'une case. */
+const voisines = i => {
+  const x = i % GRILLE;
+  return [
+    ...(x > 0 ? [i - 1] : []), ...(x < GRILLE - 1 ? [i + 1] : []),
+    ...(i >= GRILLE ? [i - GRILLE] : []), ...(i < GRILLE * (GRILLE - 1) ? [i + GRILLE] : [])
+  ];
+};
+
+/** Regroupe les cases voisines d'une même zone. */
+const separerMorceaux = zones => {
+  const vues = new Uint8Array(zones.length);
+  const groupes = [];
+  zones.forEach((indice, depart) => {
+    if (indice === VIDE || vues[depart]) return;
+    const cases = [depart];
+    vues[depart] = 1;
+    for (const i of cases) {
+      for (const j of voisines(i)) {
+        if (vues[j] || zones[j] !== indice) continue;
+        vues[j] = 1;
+        cases.push(j);
+      }
+    }
+    groupes.push({zone: indice, cases});
+  });
+  return groupes;
+};
+
+/** Donne à chaque morceau le point le plus éloigné de ses bords, pour y écrire son numéro. */
+const placerNumeros = (morceaux, carte, obstacles) => {
+  const distances = new Float32Array(GRILLE * GRILLE);
+  const estBord = i => i % GRILLE === 0 || i % GRILLE === GRILLE - 1 || i < GRILLE || i >= GRILLE * (GRILLE - 1);
+  const memeMorceau = (i, j) => carte[i] === carte[j] && !obstacles[i] && !obstacles[j];
+  const avant = [[-1, 1], [-GRILLE, 1], [-GRILLE - 1, 1.4], [-GRILLE + 1, 1.4]];
+  const arriere = avant.map(([decalage, cout]) => [-decalage, cout]);
+  const rapprocher = (i, directions) => directions.forEach(([decalage, cout]) => {
+    distances[i] = Math.min(distances[i], memeMorceau(i, i + decalage) ? distances[i + decalage] + cout : 1);
+  });
+
+  for (let i = 0; i < distances.length; i++) {
+    distances[i] = estBord(i) ? 1 : Infinity;
+    if (!estBord(i)) rapprocher(i, avant);
+  }
+  for (let i = distances.length - 1; i >= 0; i--) {
+    if (!estBord(i)) rapprocher(i, arriere);
+    const morceau = morceaux[carte[i]];
+    if (!morceau || obstacles[i] || distances[i] * CASE <= morceau.marge) continue;
+    Object.assign(morceau, {
+      x: (i % GRILLE + .5) * CASE,
+      y: (Math.floor(i / GRILLE) + .5) * CASE,
+      marge: distances[i] * CASE
+    });
+  }
+};
+
+/**
+ * Découpe un modèle en morceaux d'un seul tenant : une zone coupée en deux par une autre donne deux morceaux.
+ * @returns {{morceaux: object[], carte: Int16Array}} les morceaux, et l'indice de celui que contient chaque case
+ */
+const decouperModele = modele => {
+  const zones = cartographierZones(modele);
+  const groupes = separerMorceaux(zones);
+  const carte = new Int16Array(GRILLE * GRILLE).fill(VIDE);
+  const morceaux = modele.zones.flatMap((z, indice) => {
+    const presents = groupes.filter(groupe => groupe.zone === indice);
+    const grands = presents.filter(({cases}) => cases.length >= TAILLE_MINIMALE);
+    return (grands.length ? grands : [{cases: presents.flatMap(({cases}) => cases)}]).map(({cases}, rang) => (
+      {cle: `${indice}-${rang}`, zone: indice, numero: z.numero, cases, x: 0, y: 0, marge: 0}));
+  });
+  morceaux.forEach(({cases}, i) => cases.forEach(j => { carte[j] = i; }));
+  placerNumeros(morceaux, carte, cartographierObstacles(modele));
+  return {morceaux, carte};
+};
+
+const decoupages = new Map();
+
+/** Découpage d'un modèle, calculé une seule fois. */
+const decoupageDe = modele => {
+  if (!decoupages.has(modele.id)) decoupages.set(modele.id, decouperModele(modele));
+  return decoupages.get(modele.id);
+};
+
+/** Morceaux qui composent une zone. */
+const morceauxDeZone = (modele, indice) => decoupageDe(modele).morceaux.filter(morceau => morceau.zone === indice);
+
+/** Morceau situé en un point du dessin, ou le plus proche si le point tombe sur un contour. */
+const morceauAu = (modele, x, y) => {
+  if (x < 0 || y < 0 || x >= TAILLE || y >= TAILLE) return undefined;
+  const {morceaux, carte} = decoupageDe(modele);
+  const [colonne, ligne] = [Math.floor(x / CASE), Math.floor(y / CASE)];
+  for (let rayon = 0; rayon <= 4; rayon++) {
+    for (let dy = -rayon; dy <= rayon; dy++) {
+      for (let dx = -rayon; dx <= rayon; dx++) {
+        const [cx, cy] = [colonne + dx, ligne + dy];
+        if (cx < 0 || cy < 0 || cx >= GRILLE || cy >= GRILLE) continue;
+        const indice = carte[cy * GRILLE + cx];
+        if (indice !== VIDE) return morceaux[indice];
+      }
+    }
+  }
+};
+
+/** Tracé qui recouvre toutes les cases d'une grille respectant une condition. */
+const tracerCases = condition => {
+  const rectangles = [];
+  let precedents = new Map();
+  for (let y = 0; y < GRILLE; y++) {
+    const actuels = new Map();
+    for (let x = 0; x < GRILLE; x++) {
+      if (!condition(y * GRILLE + x)) continue;
+      const debut = x;
+      while (x + 1 < GRILLE && condition(y * GRILLE + x + 1)) x++;
+      const cle = `${debut}-${x}`;
+      const rectangle = precedents.get(cle) ?? {x: debut, y, l: x - debut + 1, h: 0};
+      if (!rectangle.h) rectangles.push(rectangle);
+      rectangle.h++;
+      actuels.set(cle, rectangle);
+    }
+    precedents = actuels;
+  }
+  return rectangles.map(({x, y, l, h}) => `M${x * CASE} ${y * CASE}h${l * CASE}v${h * CASE + .4}h${-l * CASE}Z`).join('');
+};
+
+/** Partage la grille entre les morceaux d'une zone : la limite passe sous les formes qui les séparent. */
+const partagerGrille = freres => {
+  const partage = new Int16Array(GRILLE * GRILLE).fill(VIDE);
+  const file = freres.flatMap(({cases}, i) => {
+    cases.forEach(j => { partage[j] = i; });
+    return cases;
+  });
+  for (const i of file) {
+    for (const j of voisines(i)) {
+      if (partage[j] !== VIDE) continue;
+      partage[j] = partage[i];
+      file.push(j);
+    }
+  }
+  return partage;
+};
+
+/** Tracé qui isole un morceau des autres morceaux de sa zone. */
+const decoupeDe = (modele, morceau) => {
+  if (!morceau.decoupe) {
+    const freres = morceauxDeZone(modele, morceau.zone);
+    const partage = partagerGrille(freres);
+    freres.forEach((frere, i) => { frere.decoupe = tracerCases(j => partage[j] === i); });
+  }
+  return morceau.decoupe;
+};

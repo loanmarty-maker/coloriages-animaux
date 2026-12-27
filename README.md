@@ -4,13 +4,14 @@ Application web de coloriage pour téléphone, en HTML, CSS et JavaScript, sans 
 
 - **100 dessins en 10 catégories** : animaux, océan, dinosaures, véhicules, espace, nature, gourmandises, contes, fêtes et mandalas
 - **Mode magique** : zones numérotées, avec des couleurs modifiables
-- **Mode libre** : pot de peinture, feutre et gomme
+- **Mode libre** : pot de peinture, feutre limité à la zone choisie et gomme
 - Zoom à deux doigts, annulation, export en PNG et sauvegarde dans le navigateur
 
 ## Organisation
 
 - `index.html` : l'interface et le coloriage
 - `formes.js` : la palette et les formes réutilisables (`ovale`, `etoile`, `nuage`, `fleur`...)
+- `morceaux.js` : le découpage des zones en morceaux d'un seul tenant et la place des numéros
 - `dessins/` : un fichier par catégorie
 
 ## Ajouter un dessin
