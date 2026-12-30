@@ -168,6 +168,26 @@ const morceauAu = (modele, x, y) => {
   }
 };
 
+const DEMI_FEUTRE = 5;
+
+/** Clés des morceaux touchés par un trait de feutre. */
+const morceauxTraverses = (modele, trace) => {
+  const {morceaux, carte} = decoupageDe(modele);
+  const cles = new Set();
+  const tamponner = (x, y) => [{x, y}, ...tour(8, angle => [polaire(x, y, DEMI_FEUTRE, angle)])].forEach(p => {
+    if (p.x < 0 || p.y < 0 || p.x >= TAILLE || p.y >= TAILLE) return;
+    const indice = carte[Math.floor(p.y / CASE) * GRILLE + Math.floor(p.x / CASE)];
+    if (indice !== VIDE) cles.add(morceaux[indice].cle);
+  });
+  const points = [...trace.matchAll(/[ML](-?[\d.]+) (-?[\d.]+)/g)].map(([, x, y]) => [Number(x), Number(y)]);
+  points.forEach(([x, y], i) => {
+    const [px, py] = points[i - 1] ?? [x, y];
+    const pas = Math.max(1, Math.ceil(Math.hypot(x - px, y - py) / CASE));
+    for (let k = 1; k <= pas; k++) tamponner(px + (x - px) * k / pas, py + (y - py) * k / pas);
+  });
+  return cles;
+};
+
 /** Tracé qui recouvre toutes les cases d'une grille respectant une condition. */
 const tracerCases = condition => {
   const rectangles = [];

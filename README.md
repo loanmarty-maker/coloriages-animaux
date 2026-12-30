@@ -4,7 +4,7 @@ Application web de coloriage pour téléphone, en HTML, CSS et JavaScript, sans 
 
 - **130 dessins en 13 catégories** : animaux, océan, dinosaures, véhicules, espace, nature, gourmandises, contes, fêtes, mandalas, et trois catégories « Expert » de 120 à 330 zones
 - **Mode magique** : zones numérotées, avec des couleurs modifiables
-- **Mode libre** : pot de peinture, feutre limité à la zone choisie et gomme
+- **Mode libre** : pot de peinture, feutre dans la zone choisie et gomme
 - Zoom à deux doigts, annulation, export en PNG et sauvegarde dans le navigateur
 
 ## Organisation
