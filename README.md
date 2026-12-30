@@ -22,3 +22,7 @@ Dans un fichier de `dessins/`, ajouter un appel à `dessin(id, nom, zones, {yeux
 Pour un dessin très détaillé, utiliser `grandDessin(id, nom, () => zones, {yeux, traits})`, qui ne calcule ses zones qu'au premier affichage.
 
 Une fois un dessin en ligne, ajouter ses nouvelles zones à la fin de la liste, sinon les coloriages déjà commencés se décalent.
+
+## Publier une nouvelle version
+
+Augmenter le même numéro dans `version.json` et dans la constante `VERSION` de `index.html` : les téléphones qui ont gardé l'ancienne version se mettent alors à jour tout seuls.

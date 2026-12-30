@@ -31,6 +31,7 @@ svg{display:block}
 <body>
 
 <style>
+#version{padding-top:20px;text-align:center;font-size:14px}
 #accueil,#categorie{max-width:1100px;margin:auto;padding:0 16px 40px}
 .affiche{display:grid;grid-template-columns:1.2fr 1fr;align-items:end;gap:8px;overflow:hidden}
 .affiche div{padding:28px 0 24px}
@@ -52,6 +53,7 @@ svg{display:block}
     <svg id="mascotte" viewBox="45 40 310 310" aria-hidden="true"></svg>
   </header>
   <section class="grille" id="categories" aria-label="Choisis une catégorie"></section>
+  <p id="version"></p>
 </main>
 
 <main id="categorie" hidden>
@@ -176,6 +178,7 @@ dialog img{width:100%;border-radius:10px;margin:8px 0;-webkit-touch-callout:defa
 {
 const MODELES = CATEGORIES.flatMap(categorie => categorie.dessins);
 const ENCRE = '#1d2b4f';
+const VERSION = 9;
 const ZOOM_MAXIMAL = 8;
 const CLE_STOCKAGE = 'coloriages-animaux';
 const COULEURS_LIBRES = ['#e63946', '#ff7a2f', '#ffc21a', '#fff07a', '#8fd14f', '#2f9e57', '#5cc8f2', '#2f6fdb', '#7b4fd0', '#f178b6', '#ffd0dc', '#f6d7ae', '#a9683a', '#5f3b26', '#a9b4c2', '#3b4252'];
@@ -856,6 +859,27 @@ $('telecharger').addEventListener('click', () => {
 
 $('mascotte').innerHTML = dessinerExemple(MODELES.find(({id}) => id === 'lion'), 'mascotte', 3);
 afficherCategories();
+/* ---------- Mise à jour ---------- */
+
+/** Recharge l'appli si une version plus récente est en ligne, en remplaçant les fichiers gardés en mémoire. */
+const mettreAJour = async () => {
+  try {
+    const {version} = await (await fetch('version.json', {cache: 'no-store'})).json();
+    if (version <= VERSION || sessionStorage.getItem('version-tentee') === String(version)) return;
+    sessionStorage.setItem('version-tentee', version);
+    const fichiers = [location.pathname, ...[...document.scripts].flatMap(({src}) => src || [])];
+    await Promise.all(fichiers.map(fichier => fetch(fichier, {cache: 'reload'})));
+    location.reload();
+  } catch {
+    // Hors ligne : l'appli continue avec la version déjà chargée.
+  }
+};
+
+$('version').textContent = `Version ${VERSION}`;
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) mettreAJour();
+});
+mettreAJour();
 repartirAncienneSauvegarde();
 addEventListener('hashchange', naviguer);
 naviguer();
