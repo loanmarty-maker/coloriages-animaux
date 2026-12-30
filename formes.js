@@ -7,7 +7,10 @@ const COULEURS = {
   rouge: '#e8424a', brique: '#b8432f', corail: '#ff7d5c', orange: '#ff8f2b', abricot: '#ffc48a',
   jaune: '#ffd23a', citron: '#fff07f', creme: '#fff1d6', sable: '#f3d79b', miel: '#d9963f',
   caramel: '#b8743a', brun: '#80502f', vert: '#5cb85c', pomme: '#a2d950', sapin: '#2f8f5f',
-  menthe: '#9fe3c4', turquoise: '#35b9ae', gris: '#b9c3d0', ardoise: '#7887a0', perle: '#e3e9f2'
+  menthe: '#9fe3c4', turquoise: '#35b9ae', gris: '#b9c3d0', ardoise: '#7887a0', perle: '#e3e9f2',
+  glacier: '#cdeef5', cyan: '#19c1e0', petrole: '#2b7f95', indigo: '#5b4fc4', lilas: '#dcc6f7',
+  framboise: '#c9296a', bordeaux: '#94304f', saumon: '#ff9d8c', chair: '#ffdcc2', moutarde: '#c9a227',
+  olive: '#8a9a3b', anis: '#d6ec6f', emeraude: '#12a874', taupe: '#a89684'
 };
 
 const arrondi = nombre => Math.round(nombre * 10) / 10;
@@ -201,6 +204,17 @@ const dessin = (id, nom, zones, {yeux = [], traits = ''} = {}) => {
     id, nom, yeux, traits,
     palette: noms.map(couleur => COULEURS[couleur]),
     zones: zones.map(z => ({...z, numero: noms.indexOf(z.numero) + 1}))
+  };
+};
+
+/** Crée un dessin très détaillé, dont les zones ne sont calculées qu'au premier affichage. */
+const grandDessin = (id, nom, creerZones, details) => {
+  let complet;
+  const obtenir = () => complet ??= dessin(id, nom, creerZones(), details);
+  return {
+    id, nom, yeux: details?.yeux ?? [], traits: details?.traits ?? '',
+    get palette() { return obtenir().palette; },
+    get zones() { return obtenir().zones; }
   };
 };
 

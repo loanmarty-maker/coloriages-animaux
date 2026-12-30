@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Coloriages magiques</title>
-<meta name="claude:search" content="Une appli de coloriage pour téléphone, en français, avec 100 dessins rangés en 10 catégories : animaux, océan, dinosaures, véhicules, espace, nature, gourmandises, contes, fêtes et mandalas. On remplit les zones numérotées comme un coloriage magique, ou on colorie librement au pot de peinture et au feutre. Palette en forme de crayons, fond jaune vif. Color by number, coloring book.">
+<meta name="claude:search" content="Une appli de coloriage pour téléphone, en français, avec 130 dessins rangés en 13 catégories, dont trois très détaillées : animaux, océan, dinosaures, véhicules, espace, nature, gourmandises, contes, fêtes et mandalas. On remplit les zones numérotées comme un coloriage magique, ou on colorie librement au pot de peinture et au feutre. Palette en forme de crayons, fond jaune vif. Color by number, coloring book.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#ffc93c">
 <meta name="mobile-web-app-capable" content="yes">
@@ -40,7 +40,7 @@ svg{display:block}
 .feuille{display:flex;flex-direction:column;background:var(--papier);border-radius:14px;padding:8px 8px 6px;text-align:left;box-shadow:0 5px 0 #d99a10;transition:transform .15s}
 .feuille:active{transform:translateY(4px)}
 .feuille svg{width:100%;border-radius:8px}
-.feuille span{display:flex;justify-content:space-between;align-items:baseline;padding:4px 6px 0;font-weight:700}
+.feuille span{display:flex;gap:6px;justify-content:space-between;align-items:baseline;padding:4px 6px 0;font-weight:700}
 .feuille small{flex:none;font-size:14px;font-weight:500}
 </style>
 <main id="accueil">
@@ -158,6 +158,7 @@ dialog img{width:100%;border-radius:10px;margin:8px 0;-webkit-touch-callout:defa
 
 <script src="formes.js"></script>
 <script src="morceaux.js"></script>
+<script src="motifs.js"></script>
 <script src="dessins/animaux.js"></script>
 <script src="dessins/ocean.js"></script>
 <script src="dessins/dinosaures.js"></script>
@@ -168,33 +169,46 @@ dialog img{width:100%;border-radius:10px;margin:8px 0;-webkit-touch-callout:defa
 <script src="dessins/contes.js"></script>
 <script src="dessins/fetes.js"></script>
 <script src="dessins/mandalas.js"></script>
+<script src="dessins/mosaiques.js"></script>
+<script src="dessins/decors.js"></script>
+<script src="dessins/grands-mandalas.js"></script>
 <script>
 {
 const MODELES = CATEGORIES.flatMap(categorie => categorie.dessins);
 const ENCRE = '#1d2b4f';
+const ZOOM_MAXIMAL = 8;
 const CLE_STOCKAGE = 'coloriages-animaux';
 const COULEURS_LIBRES = ['#e63946', '#ff7a2f', '#ffc21a', '#fff07a', '#8fd14f', '#2f9e57', '#5cc8f2', '#2f6fdb', '#7b4fd0', '#f178b6', '#ffd0dc', '#f6d7ae', '#a9683a', '#5f3b26', '#a9b4c2', '#3b4252'];
 
 /* ---------- Sauvegarde ---------- */
 
-/** Lit les coloriages enregistrés dans le navigateur. */
-const lireSauvegarde = () => {
+const oeuvres = {};
+
+/** Lit une valeur enregistrée dans le navigateur. */
+const lire = cle => {
   try {
-    return JSON.parse(localStorage.getItem(CLE_STOCKAGE)) ?? {};
+    return JSON.parse(localStorage.getItem(cle));
   } catch {
-    return {};
+    return null;
   }
 };
 
-const oeuvres = lireSauvegarde();
-
-/** Enregistre tous les coloriages dans le navigateur. */
-const sauvegarder = () => {
+/** Enregistre un coloriage dans le navigateur. */
+const enregistrer = id => {
   try {
-    localStorage.setItem(CLE_STOCKAGE, JSON.stringify(oeuvres));
+    localStorage.setItem(`${CLE_STOCKAGE}:${id}`, JSON.stringify(oeuvres[id]));
   } catch {
     afficherMessage('Sauvegarde impossible ici');
   }
+};
+
+/** Répartit l'ancienne sauvegarde unique en une sauvegarde par dessin. */
+const repartirAncienneSauvegarde = () => {
+  const anciennes = lire(CLE_STOCKAGE);
+  if (!anciennes) return;
+  localStorage.removeItem(CLE_STOCKAGE);
+  Object.assign(oeuvres, anciennes);
+  Object.keys(anciennes).forEach(enregistrer);
 };
 
 /** Étend à tous leurs morceaux les zones coloriées avant le découpage en morceaux. */
@@ -203,7 +217,7 @@ const convertirAnciennesZones = (modele, couleurs) => Object.fromEntries(Object.
 
 /** Renvoie le coloriage d'un modèle, vierge s'il n'a pas encore été commencé. */
 const oeuvreDe = modele => {
-  const oeuvre = oeuvres[modele.id] ??= {mode: 'magique', palette: [...modele.palette], magique: {}, libre: {}, feutre: [], parMorceau: true};
+  const oeuvre = oeuvres[modele.id] ??= lire(`${CLE_STOCKAGE}:${modele.id}`) ?? {mode: 'magique', palette: [...modele.palette], magique: {}, libre: {}, feutre: [], parMorceau: true};
   if (!oeuvre.parMorceau) {
     oeuvre.magique = convertirAnciennesZones(modele, oeuvre.magique);
     oeuvre.libre = convertirAnciennesZones(modele, oeuvre.libre);
@@ -388,7 +402,7 @@ const dessinerNumeros = () => {
   return '<g text-anchor="middle" font-weight="700" pointer-events="none" fill="#1d2b4f">' + morceauxNumerotes(etat.modele)
     .filter(({cle}) => !oeuvreActuelle().magique[cle])
     .map(({cle, numero, x, y, marge}) => {
-      const corps = Math.min(22, Math.max(10, marge * 1.2));
+      const corps = Math.min(22, Math.max(7, marge * 1.3));
       return `<text id="numero-${cle}" x="${x}" y="${y + corps * .35}" font-size="${corps}" stroke="#fff" stroke-width="3" paint-order="stroke">${numero}</text>`;
     }).join('') + '</g>';
 };
@@ -423,11 +437,21 @@ const selectionner = morceau => {
 /** Applique le zoom et le déplacement. */
 const afficherVue = () => {
   const {vue} = etat;
-  vue.cote = Math.min(TAILLE, Math.max(TAILLE / 5, vue.cote));
+  vue.cote = Math.min(TAILLE, Math.max(TAILLE / ZOOM_MAXIMAL, vue.cote));
   vue.x = Math.min(TAILLE - vue.cote, Math.max(0, vue.x));
   vue.y = Math.min(TAILLE - vue.cote, Math.max(0, vue.y));
   $('toile').setAttribute('viewBox', `${vue.x} ${vue.y} ${vue.cote} ${vue.cote}`);
   $('recentrer').hidden = vue.cote === TAILLE;
+};
+
+/** Fait défiler les crayons si celui qui est choisi est hors de vue. */
+const montrerCrayonChoisi = () => {
+  const crayon = $('crayons').querySelector('[aria-pressed=true]');
+  if (!crayon) return;
+  const [boite, cadre] = [crayon.getBoundingClientRect(), $('crayons').getBoundingClientRect()];
+  if (boite.left < cadre.left || boite.right > cadre.right) {
+    $('crayons').scrollLeft += boite.left - cadre.left - cadre.width / 2 + boite.width / 2;
+  }
 };
 
 /** Affiche les crayons et la couleur active. */
@@ -435,11 +459,14 @@ const afficherCrayons = () => {
   const magique = estMagique();
   const couleurs = magique ? oeuvreActuelle().palette : COULEURS_LIBRES;
   const active = magique ? couleurs[etat.numero - 1] : etat.couleur;
+  const defilement = $('crayons').scrollLeft;
   $('crayons').innerHTML = couleurs.map((couleur, i) => {
     const choisi = magique ? i + 1 === etat.numero : couleur === active;
     const etiquette = magique ? `<em>${estTermine(etat.modele, i + 1) ? '✓' : i + 1}</em>` : '';
     return `<button class="crayon" data-crayon="${i}" style="--c:${couleur}" aria-pressed="${choisi}" aria-label="Couleur ${i + 1}"><i></i><b>${etiquette}</b></button>`;
   }).join('');
+  $('crayons').scrollLeft = defilement;
+  montrerCrayonChoisi();
   $('pastille').style.setProperty('--c', active);
   $('nuancier').value = active;
 };
@@ -460,12 +487,21 @@ const afficherAtelier = () => {
   afficherReglages();
 };
 
+/** Copie un coloriage ; les tracés de feutre, qui ne changent jamais, sont partagés entre les copies. */
+const copier = oeuvre => ({
+  ...oeuvre,
+  palette: [...oeuvre.palette],
+  magique: {...oeuvre.magique},
+  libre: {...oeuvre.libre},
+  feutre: [...oeuvre.feutre]
+});
+
 /** Applique une modification au coloriage, en la rendant annulable. */
 const modifier = action => {
-  etat.historique.push(JSON.stringify(oeuvreActuelle()));
+  etat.historique.push(copier(oeuvreActuelle()));
   if (etat.historique.length > 60) etat.historique.shift();
   action(oeuvreActuelle());
-  sauvegarder();
+  enregistrer(etat.modele.id);
   afficherAtelier();
 };
 
@@ -590,6 +626,7 @@ const terminerTrait = ({x, y, trace, aBouge}) => {
 
 /* ---------- Gestes ---------- */
 
+const ECART_MINIMAL = 1.5;
 const doigts = new Map();
 let geste = null;
 
@@ -607,7 +644,7 @@ const mesurerPincement = () => {
 
 /** Change le zoom en gardant un point du dessin sous le même point de l'écran. */
 const zoomer = (ancre, x, y, cote) => {
-  etat.vue.cote = Math.min(TAILLE, Math.max(TAILLE / 5, cote));
+  etat.vue.cote = Math.min(TAILLE, Math.max(TAILLE / ZOOM_MAXIMAL, cote));
   afficherVue();
   const actuel = versDessin(x, y);
   etat.vue.x += ancre.x - actuel.x;
@@ -622,11 +659,20 @@ const commencerTrait = (x, y) => {
   chemin.setAttribute('stroke', etat.couleur);
   $('toile-feutre').append(chemin);
   geste.chemin = chemin;
+  geste.dernier = point;
   geste.trace = `M${point.x.toFixed(1)} ${point.y.toFixed(1)}l0 .1`;
   chemin.setAttribute('d', geste.trace);
 };
 
+/** Abandonne le geste en cours et oublie tous les doigts posés. */
+const abandonnerGeste = () => {
+  geste?.chemin?.remove();
+  geste = null;
+  doigts.clear();
+};
+
 $('toile').addEventListener('pointerdown', e => {
+  if (e.isPrimary) abandonnerGeste();
   $('toile').setPointerCapture(e.pointerId);
   doigts.set(e.pointerId, {x: e.clientX, y: e.clientY});
   if (doigts.size === 2) {
@@ -652,6 +698,8 @@ $('toile').addEventListener('pointermove', e => {
   } else if (geste.type === 'tracer') {
     const point = versDessin(e.clientX, e.clientY);
     geste.aBouge ||= Math.hypot(e.clientX - geste.x, e.clientY - geste.y) > 8;
+    if (Math.hypot(point.x - geste.dernier.x, point.y - geste.dernier.y) < ECART_MINIMAL) return;
+    geste.dernier = point;
     geste.trace += `L${point.x.toFixed(1)} ${point.y.toFixed(1)}`;
     geste.chemin.setAttribute('d', geste.trace);
   } else if (geste.type === 'toucher' && Math.hypot(e.clientX - geste.x, e.clientY - geste.y) > 10) {
@@ -670,11 +718,11 @@ $('toile').addEventListener('pointerup', e => {
   if (geste?.type !== 'pincer' || !doigts.size) geste = null;
 });
 
-$('toile').addEventListener('pointercancel', e => {
-  doigts.delete(e.pointerId);
-  geste?.chemin?.remove();
-  geste = null;
-});
+['pointercancel', 'lostpointercapture'].forEach(type => $('toile').addEventListener(type, e => {
+  if (doigts.has(e.pointerId)) abandonnerGeste();
+}));
+['blur', 'pagehide'].forEach(type => addEventListener(type, abandonnerGeste));
+document.addEventListener('visibilitychange', abandonnerGeste);
 
 $('toile').addEventListener('wheel', e => {
   e.preventDefault();
@@ -733,8 +781,8 @@ $('retour').addEventListener('click', () => {
 });
 
 $('annuler').addEventListener('click', () => {
-  oeuvres[etat.modele.id] = JSON.parse(etat.historique.pop());
-  sauvegarder();
+  oeuvres[etat.modele.id] = etat.historique.pop();
+  enregistrer(etat.modele.id);
   afficherAtelier();
 });
 $('effacer').addEventListener('click', () => $('confirmation').showModal());
@@ -761,7 +809,7 @@ $('modes').addEventListener('click', e => {
   oeuvreActuelle().mode = mode;
   etat.historique = [];
   etat.selection = undefined;
-  sauvegarder();
+  enregistrer(etat.modele.id);
   afficherAtelier();
 });
 $('outils').addEventListener('click', e => {
@@ -778,9 +826,7 @@ $('crayons').addEventListener('click', e => {
   const indice = Number(crayon.dataset.crayon);
   if (estMagique()) etat.numero = indice + 1;
   else etat.couleur = COULEURS_LIBRES[indice];
-  const defilement = $('crayons').scrollLeft;
   afficherAtelier();
-  $('crayons').scrollLeft = defilement;
 });
 $('nuancier').addEventListener('change', e => {
   const couleur = e.target.value;
@@ -800,8 +846,9 @@ $('telecharger').addEventListener('click', () => {
   lien.click();
 });
 
-$('mascotte').innerHTML = dessinerExemple(MODELES[0], 'mascotte', 3);
+$('mascotte').innerHTML = dessinerExemple(MODELES.find(({id}) => id === 'lion'), 'mascotte', 3);
 afficherCategories();
+repartirAncienneSauvegarde();
 addEventListener('hashchange', naviguer);
 naviguer();
 }

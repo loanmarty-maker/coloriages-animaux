@@ -15,7 +15,7 @@ const lirePixels = tracer => {
 };
 
 /** Couleur propre à un numéro de zone, qui permet d'écarter les pixels mélangés par le lissage des bords. */
-const signature = numero => [numero, numero * 57 % 256, numero * 97 % 256];
+const signature = numero => [numero % 256, (numero >> 8) * 64 + numero * 57 % 64, numero * 97 % 256];
 
 /** Indice de la zone visible dans chaque case de la grille. */
 const cartographierZones = modele => {
@@ -28,8 +28,9 @@ const cartographierZones = modele => {
   }));
   return Int16Array.from({length: GRILLE * GRILLE}, (_, i) => {
     const [rouge, vert, bleu] = pixels.subarray(i * 4, i * 4 + 3);
-    const attendu = signature(rouge);
-    return attendu[1] === vert && attendu[2] === bleu ? rouge - 1 : VIDE;
+    const numero = (vert >> 6) * 256 + rouge;
+    const attendu = signature(numero);
+    return numero <= modele.zones.length && attendu[1] === vert && attendu[2] === bleu ? numero - 1 : VIDE;
   });
 };
 
@@ -101,33 +102,44 @@ const placerNumeros = (morceaux, carte, obstacles) => {
 
 /**
  * Découpe un modèle en morceaux d'un seul tenant : une zone coupée en deux par une autre donne deux morceaux.
- * @returns {{morceaux: object[], carte: Int16Array}} les morceaux, et l'indice de celui que contient chaque case
+ * @returns {{morceaux: object[], parZone: object[][], carte: Int16Array}} les morceaux, les mêmes rangés par zone, et l'indice de celui que contient chaque case
  */
 const decouperModele = modele => {
   const zones = cartographierZones(modele);
   const groupes = separerMorceaux(zones);
+  const parIndice = modele.zones.map(() => []);
+  groupes.forEach(groupe => parIndice[groupe.zone].push(groupe));
   const carte = new Int16Array(GRILLE * GRILLE).fill(VIDE);
   const morceaux = modele.zones.flatMap((z, indice) => {
-    const presents = groupes.filter(groupe => groupe.zone === indice);
+    const presents = parIndice[indice];
     const grands = presents.filter(({cases}) => cases.length >= TAILLE_MINIMALE);
     return (grands.length ? grands : [{cases: presents.flatMap(({cases}) => cases)}]).map(({cases}, rang) => (
       {cle: `${indice}-${rang}`, zone: indice, numero: z.numero, cases, x: 0, y: 0, marge: 0}));
   });
-  morceaux.forEach(({cases}, i) => cases.forEach(j => { carte[j] = i; }));
+  morceaux.forEach((morceau, i) => {
+    morceau.cases.forEach(j => { carte[j] = i; });
+    delete morceau.cases;
+  });
   placerNumeros(morceaux, carte, cartographierObstacles(modele));
-  return {morceaux, carte};
+  const parZone = modele.zones.map(() => []);
+  morceaux.forEach(morceau => parZone[morceau.zone].push(morceau));
+  return {morceaux, parZone, carte};
 };
 
+const DECOUPAGES_MAXIMUM = 12;
 const decoupages = new Map();
 
-/** Découpage d'un modèle, calculé une seule fois. */
+/** Découpage d'un modèle, calculé une seule fois tant qu'il fait partie des derniers utilisés. */
 const decoupageDe = modele => {
-  if (!decoupages.has(modele.id)) decoupages.set(modele.id, decouperModele(modele));
-  return decoupages.get(modele.id);
+  const decoupage = decoupages.get(modele.id) ?? decouperModele(modele);
+  decoupages.delete(modele.id);
+  decoupages.set(modele.id, decoupage);
+  if (decoupages.size > DECOUPAGES_MAXIMUM) decoupages.delete(decoupages.keys().next().value);
+  return decoupage;
 };
 
 /** Morceaux qui composent une zone. */
-const morceauxDeZone = (modele, indice) => decoupageDe(modele).morceaux.filter(morceau => morceau.zone === indice);
+const morceauxDeZone = (modele, indice) => decoupageDe(modele).parZone[indice];
 
 /** Morceau situé en un point du dessin, ou le plus proche si le point tombe sur un contour. */
 const morceauAu = (modele, x, y) => {
@@ -168,11 +180,14 @@ const tracerCases = condition => {
 };
 
 /** Partage la grille entre les morceaux d'une zone : la limite passe sous les formes qui les séparent. */
-const partagerGrille = freres => {
+const partagerGrille = ({morceaux, carte}, freres) => {
   const partage = new Int16Array(GRILLE * GRILLE).fill(VIDE);
-  const file = freres.flatMap(({cases}, i) => {
-    cases.forEach(j => { partage[j] = i; });
-    return cases;
+  const file = [];
+  carte.forEach((indice, i) => {
+    const rang = indice === VIDE ? VIDE : freres.indexOf(morceaux[indice]);
+    if (rang === VIDE) return;
+    partage[i] = rang;
+    file.push(i);
   });
   for (const i of file) {
     for (const j of voisines(i)) {
@@ -188,7 +203,7 @@ const partagerGrille = freres => {
 const decoupeDe = (modele, morceau) => {
   if (!morceau.decoupe) {
     const freres = morceauxDeZone(modele, morceau.zone);
-    const partage = partagerGrille(freres);
+    const partage = partagerGrille(decoupageDe(modele), freres);
     freres.forEach((frere, i) => { frere.decoupe = tracerCases(j => partage[j] === i); });
   }
   return morceau.decoupe;
