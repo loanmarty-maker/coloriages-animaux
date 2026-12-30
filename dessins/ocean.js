@@ -84,7 +84,7 @@ ajouterCategorie('ocean', 'Océan', 'pieuvre', [
     ...serie(5, i => zone(cycle(['rose', 'bonbon'], i), `M${116 + i * 38} 180C${90 + i * 38} 240 ${150 + i * 38} 280 ${112 + i * 38} 370C${160 + i * 38} 300 ${124 + i * 38} 240 ${136 + i * 38} 180Z`)),
     ...serie(4, i => zone('lavande', `M${140 + i * 36} 180Q${120 + i * 36} 230 ${142 + i * 36} 270Q${166 + i * 36} 310 ${146 + i * 36} 330Q${130 + i * 36} 300 ${122 + i * 36} 250Z`)),
     zone('violet', CLOCHE_MEDUSE),
-    ...serie(5, i => zone(cycle(['prune', 'lavande'], i), `M200 60Q${90 + i * 44} 100 ${95 + i * 42} 205L${137 + i * 42} 205Q${134 + i * 44} 100 200 60Z`, CLOCHE_MEDUSE)),
+    ...serie(5, i => zone(i === 2 ? 'violet' : cycle(['prune', 'lavande'], i), `M200 60Q${90 + i * 44} 100 ${95 + i * 42} 205L${137 + i * 42} 205Q${134 + i * 44} 100 200 60Z`, CLOCHE_MEDUSE)),
     ...serie(5, i => zone('citron', ovale(116 + i * 42, 170, 8))),
     ...[[58, 250, 1], [345, 265, 1.1], [348, 60, .8]].flatMap(([x, y, t]) => [
       ...[-14, 0, 14].map((d, i) => zone(cycle(['turquoise', 'menthe'], i), petale(x + d * t, y, 0, 62 * t, 8 * t, 90))),

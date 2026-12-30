@@ -217,7 +217,7 @@ const convertirAnciennesZones = (modele, couleurs) => Object.fromEntries(Object.
 
 /** Renvoie le coloriage d'un modèle, vierge s'il n'a pas encore été commencé. */
 const oeuvreDe = modele => {
-  const oeuvre = oeuvres[modele.id] ??= lire(`${CLE_STOCKAGE}:${modele.id}`) ?? {mode: 'magique', palette: [...modele.palette], magique: {}, libre: {}, feutre: [], parMorceau: true};
+  const oeuvre = oeuvres[modele.id] ??= lire(`${CLE_STOCKAGE}:${modele.id}`) ?? {mode: 'magique', palette: [...modele.palette], magique: {}, libre: {}, feutre: [], parMorceau: true, detailsACharge: true};
   if (!oeuvre.parMorceau) {
     oeuvre.magique = convertirAnciennesZones(modele, oeuvre.magique);
     oeuvre.libre = convertirAnciennesZones(modele, oeuvre.libre);
@@ -345,9 +345,9 @@ const etat = {
 const oeuvreActuelle = () => oeuvreDe(etat.modele);
 const estMagique = () => oeuvreActuelle().mode === 'magique';
 
-/** Morceaux assez grands pour porter un numéro, éventuellement limités à un numéro. */
+/** Morceaux qui portent un numéro, éventuellement limités à un numéro. */
 const morceauxNumerotes = (modele, numero) => decoupageDe(modele).morceaux
-  .filter(morceau => morceau.marge > MARGE_MINIMALE && (!numero || morceau.numero === numero));
+  .filter(morceau => morceau.numerote && (!numero || morceau.numero === numero));
 
 /** Vérifie que tous les morceaux d'un numéro (ou du dessin entier) sont coloriés. */
 const estTermine = (modele, numero) =>
@@ -402,7 +402,7 @@ const dessinerNumeros = () => {
   return '<g text-anchor="middle" font-weight="700" pointer-events="none" fill="#1d2b4f">' + morceauxNumerotes(etat.modele)
     .filter(({cle}) => !oeuvreActuelle().magique[cle])
     .map(({cle, numero, x, y, marge}) => {
-      const corps = Math.min(22, Math.max(7, marge * 1.3));
+      const corps = Math.min(22, Math.max(marge > MARGE_MINIMALE ? 7 : 5, marge * 1.3));
       return `<text id="numero-${cle}" x="${x}" y="${y + corps * .35}" font-size="${corps}" stroke="#fff" stroke-width="3" paint-order="stroke">${numero}</text>`;
     }).join('') + '</g>';
 };
@@ -510,10 +510,14 @@ const completerNumero = (oeuvre, numero) => decoupageDe(etat.modele).morceaux.fo
   if (morceau.numero === numero) oeuvre.magique[morceau.cle] = true;
 });
 
-/** Colorie d'avance les numéros qui n'ont que des morceaux trop petits. */
-const colorierDetails = oeuvre => etat.modele.palette.forEach((_, i) => {
-  if (!morceauxNumerotes(etat.modele, i + 1).length) completerNumero(oeuvre, i + 1);
-});
+/** Vide les petits détails que l'appli coloriait d'avance, sauf si le dessin est déjà terminé. */
+const viderDetailsColories = oeuvre => {
+  if (oeuvre.detailsACharge) return;
+  const numerotes = morceauxNumerotes(etat.modele);
+  const details = numerotes.filter(({marge}) => marge <= MARGE_MINIMALE);
+  if (!numerotes.every(({cle}) => oeuvre.magique[cle])) details.forEach(({cle}) => delete oeuvre.magique[cle]);
+  oeuvre.detailsACharge = true;
+};
 
 /** Ouvre l'écran correspondant à l'adresse de la page. */
 const naviguer = () => {
@@ -526,7 +530,7 @@ const naviguer = () => {
   if (categorie) afficherGalerie(categorie);
   if (!modele) return;
   Object.assign(etat, {modele, numero: 1, historique: [], selection: undefined, vue: {x: 0, y: 0, cote: TAILLE}});
-  colorierDetails(oeuvreActuelle());
+  viderDetailsColories(oeuvreActuelle());
   passerAuNumeroSuivant();
   $('titre').textContent = modele.nom;
   afficherVue();
@@ -789,10 +793,7 @@ $('effacer').addEventListener('click', () => $('confirmation').showModal());
 $('confirmer').addEventListener('click', () => {
   $('confirmation').close();
   modifier(oeuvre => {
-    if (oeuvre.mode === 'magique') {
-      oeuvre.magique = {};
-      colorierDetails(oeuvre);
-    }
+    if (oeuvre.mode === 'magique') oeuvre.magique = {};
     else Object.assign(oeuvre, {libre: {}, feutre: []});
   });
 });

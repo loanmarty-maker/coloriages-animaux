@@ -26,7 +26,7 @@ const ballon = (x, y, t, couleurs, bande) => {
   return [
     ...serie(2, i => zone('brun', poly(x + (i ? 1 : -1) * t * .28, y + t, x + (i ? 1 : -1) * t * .28 + 2, y + t, x + (i ? 1 : -1) * t * .18 + 2, y + t * 1.5, x + (i ? 1 : -1) * t * .18, y + t * 1.5))),
     zone(couleurs[0], toile), ...[1, .62, .24].flatMap((k, i) => [zone(cycle(couleurs, i + 1), ovale(x, y - t * .02, t * k, t * 1.3), toile)]),
-    ...serie(7, i => zone(cycle(bande, i), rect(x - t * 1.05 + i * t * .3, y - t * .2, t * .3, t * .3), toile)),
+    ...serie(7, i => zone(i === 3 ? couleurs[0] : cycle(bande, i), rect(x - t * 1.05 + i * t * .3, y - t * .2, t * .3, t * .3), toile)),
     zone('caramel', rect(x - t * .25, y + t * 1.45, t * .5, t * .38, 3)), zone('miel', rect(x - t * .25, y + t * 1.58, t * .5, t * .12))
   ];
 };
@@ -134,7 +134,7 @@ ajouterCategorie('decors', 'Expert : grands décors', 'festival', [
   grandDessin('serre', 'Serre fleurie', () => [
     ...mosaique(rect(0, 0, 400, 400), PAGE, triangles(80), ['ciel', 'glacier', 'azur', 'menthe']), 
     ...serie(5, i => zone('sapin', rect(i * 97 + 2, 0, 7, 330))), ...[70, 170, 270].map(y => zone('sapin', rect(0, y, 400, 7))),
-    ...[[50, 7, 5], [150, 7, 4], [250, 7, 5], [350, 7, 4]].flatMap(([x, y, n], k) => [zone('brun', rect(x - 1.5, y, 3, 20)), ...serie(n, i => feuilleDouble(x, 44, 46, 20 + i * 140 / (n - 1), 'vert', 'anis')), zone(cycle(['corail', 'violet', 'jaune', 'cyan'], k), `M${x - 22} 26L${x + 22} 26Q${x + 18} 50 ${x} 50Q${x - 18} 50 ${x - 22} 26Z`), ...fleur(cycle(['framboise', 'orange', 'bonbon', 'rouge'], k), 'citron', x, 24, 9)]),
+    ...[[50, 7, 5], [150, 7, 4], [250, 7, 5], [350, 7, 4]].flatMap(([x, y, n], k) => [zone('brun', rect(x - 24, y - 7, 48, 10)), ...serie(n, i => feuilleDouble(x, 44, 46, 20 + i * 140 / (n - 1), 'vert', 'anis')), zone(cycle(['corail', 'violet', 'jaune', 'cyan'], k), `M${x - 22} 26L${x + 22} 26Q${x + 18} 50 ${x} 50Q${x - 18} 50 ${x - 22} 26Z`), ...fleur(cycle(['framboise', 'orange', 'bonbon', 'rouge'], k), 'citron', x, 24, 9)]),
     ...[176, 276].flatMap((y, j) => [zone('caramel', rect(0, y, 400, 10)), ...serie(6, i => { const x = 34 + i * 66; const k = i + j * 2; return [zone('vert', rect(x - 2, y - 62, 4, 40)), ...feuilleDouble(x, y - 26, 26, -30, 'emeraude', 'pomme'), ...feuilleDouble(x, y - 26, 26, -150, 'pomme', 'emeraude'), ...tour(8, (a, p) => zone(cycle([['rouge', 'saumon'], ['jaune', 'orange'], ['violet', 'lilas'], ['bonbon', 'chair'], ['bleu', 'cyan']][k % 5], p), petale(x, y - 62, 5, 21, 8, a))), zone('moutarde', ovale(x, y - 62, 6)), zone(cycle(['brique', 'petrole', 'indigo'], k), poly(x - 17, y - 26, x + 17, y - 26, x + 12, y, x - 12, y)), zone(cycle(['creme', 'citron', 'rose'], k), rect(x - 19, y - 28, 38, 8, 2))]; })]),
     ...mosaique(rect(0, 330, 400, 70), [0, 330, 400, 70], losanges(40), ['brique', 'saumon', 'chair', 'corail']), ...[[40, 'framboise'], [130, 'jaune'], [280, 'violet'], [366, 'orange']].flatMap(([x, c], i) => [...[-150, -120, -90, -60, -30].flatMap(a => feuilleDouble(x, 356, 50, a, 'sapin', 'vert')), ...fleur(c, 'creme', x, 332, 10), zone(cycle(['cyan', 'rouge'], i), poly(x - 23, 354, x + 23, 354, x + 16, 392, x - 16, 392)), ...serie(3, j => zone('citron', ovale(x - 11 + j * 11, 372, 4.5)))]),
     zone('turquoise', 'M184 352L228 352L224 390L188 390Z'), zone('petrole', poly(226, 362, 256, 340, 260, 346, 226, 376)), zone('petrole', ovale(258, 342, 8, 5, 50)), zone('petrole', secteur(186, 370, 10, 17, 90, 270)), zone('menthe', rect(186, 364, 40, 9))

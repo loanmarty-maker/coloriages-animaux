@@ -100,6 +100,15 @@ const placerNumeros = (morceaux, carte, obstacles) => {
   }
 };
 
+/** Choisit les morceaux à numéroter : les assez grands, ou tous ceux d'une couleur qui n'a que de petits détails. */
+const choisirNumerotes = morceaux => {
+  const estGrand = ({marge}) => marge > MARGE_MINIMALE;
+  const numerosVisibles = new Set(morceaux.filter(estGrand).map(({numero}) => numero));
+  morceaux.forEach(morceau => {
+    morceau.numerote = estGrand(morceau) || (!numerosVisibles.has(morceau.numero) && morceau.marge > 0);
+  });
+};
+
 /**
  * Découpe un modèle en morceaux d'un seul tenant : une zone coupée en deux par une autre donne deux morceaux.
  * @returns {{morceaux: object[], parZone: object[][], carte: Int16Array}} les morceaux, les mêmes rangés par zone, et l'indice de celui que contient chaque case
@@ -121,6 +130,7 @@ const decouperModele = modele => {
     delete morceau.cases;
   });
   placerNumeros(morceaux, carte, cartographierObstacles(modele));
+  choisirNumerotes(morceaux);
   const parZone = modele.zones.map(() => []);
   morceaux.forEach(morceau => parZone[morceau.zone].push(morceau));
   return {morceaux, parZone, carte};
